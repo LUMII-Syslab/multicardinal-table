@@ -1296,6 +1296,14 @@ export default defineConfig({
         },
       },
       {
+        // NOTE: shadcn/ui components export their cva variants and hooks alongside components
+        files: ["**/components/ui/**"],
+        rules: {
+          "react/only-export-components": "off",
+        },
+        plugins: ["react"],
+      },
+      {
         files: ["**/*.stories.{ts,tsx,js,jsx,mjs,cjs}", "**/*.story.{ts,tsx,js,jsx,mjs,cjs}"],
         rules: {
           "storybook/await-interactions": "error",

@@ -3,39 +3,39 @@ import N3 from "n3";
 import { splitQueryPreamble } from "./query-util";
 
 export interface RDFTermIRI {
-    type: "uri",
-    // NOTE: IRI
-    value: string
+  type: "uri";
+  // NOTE: IRI
+  value: string;
 }
 
 export interface RDFTermLiteral {
-    type: "literal",
-    value: string,
-    "xml:lang"?: string,
-    // Refer to https://www.w3.org/TR/xmlschema-2/#built-in-datatypes
-    // NOTE: IRI
-    datatype?: string,
+  type: "literal";
+  value: string;
+  "xml:lang"?: string;
+  // Refer to https://www.w3.org/TR/xmlschema-2/#built-in-datatypes
+  // NOTE: IRI
+  datatype?: string;
 }
 
 export interface RdfTermBnode {
-    type: "bnode",
-    value: string,
+  type: "bnode";
+  value: string;
 }
 
 export type RdfTerm = RDFTermIRI | RDFTermLiteral | RdfTermBnode;
 
 // NOTE: See https://www.w3.org/TR/sparql11-results-json/ for specification
 export interface SparqlTableResult {
-    head: {
-        vars: string[],
-        // NOTE: This exists in spec but its type is not defined and I have never seen that in use.
-        //link?: string[],
-    },
-    results: {
-        bindings: {
-            [key: string]: RdfTerm,
-        }[],
-    },
+  head: {
+    vars: string[];
+    // NOTE: This exists in spec but its type is not defined and I have never seen that in use.
+    //link?: string[],
+  };
+  results: {
+    bindings: {
+      [key: string]: RdfTerm;
+    }[];
+  };
 }
 
 export class RequestError extends Error {
@@ -48,49 +48,46 @@ export class RequestError extends Error {
 }
 
 export async function requestAsSparqlTableResult(
-    url: URL,
-    queryString: string,
-    signal?: AbortSignal,
-): Promise<SparqlTableResult> {
-    // NOTE: It's possible to run queries via GET but it doesn't work when queries are long. I
-    // managed to obtain 5xx error because Varnish couldn't handle the GET request.
-    // NOTE: `archetypesForTypeQuery` is one example which can generate a query large enough
-    // to cause the previously mentioned GET problems.
-
-    const req = new Request(url, {
-        method: "POST",
-        headers: {
-          // NOTE: Some endpoints return xml by default, so we have to be explicit
-          // NOTE: And it also has to be "sparql-results" because in some rare occasions (e.g.
-          // Muziekweb SparQL endpoint) you can get json directly as an array.
-          "Accept": "application/sparql-results+json",
-        },
-        body: new URLSearchParams({
-            query: queryString,
-        }),
-        signal,
-    });
-
-    const res = await fetch(req);
-
-    if (!res.ok) {
-      throw new RequestError(res, "Unexpected response");
-    }
-
-    // FIXME: Validate data shape
-    const data = await res.json() as SparqlTableResult;
-
-    return data;
-}
-
-async function requestAsNTriples(
   url: URL,
   queryString: string,
-): Promise<N3.Quad[]> {
+  signal?: AbortSignal,
+): Promise<SparqlTableResult> {
+  // NOTE: It's possible to run queries via GET but it doesn't work when queries are long. I
+  // managed to obtain 5xx error because Varnish couldn't handle the GET request.
+  // NOTE: `archetypesForTypeQuery` is one example which can generate a query large enough
+  // to cause the previously mentioned GET problems.
+
   const req = new Request(url, {
     method: "POST",
     headers: {
-      "Accept": "application/n-triples",
+      // NOTE: Some endpoints return xml by default, so we have to be explicit
+      // NOTE: And it also has to be "sparql-results" because in some rare occasions (e.g.
+      // Muziekweb SparQL endpoint) you can get json directly as an array.
+      Accept: "application/sparql-results+json",
+    },
+    body: new URLSearchParams({
+      query: queryString,
+    }),
+    signal,
+  });
+
+  const res = await fetch(req);
+
+  if (!res.ok) {
+    throw new RequestError(res, "Unexpected response");
+  }
+
+  // FIXME: Validate data shape
+  const data = (await res.json()) as SparqlTableResult;
+
+  return data;
+}
+
+async function requestAsNTriples(url: URL, queryString: string): Promise<N3.Quad[]> {
+  const req = new Request(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/n-triples",
     },
     body: new URLSearchParams({
       query: queryString,
@@ -119,7 +116,7 @@ WHERE {
 } LIMIT 10`;
 
   const queryFn: () => Promise<SparqlTableResult> = () => {
-    return requestAsSparqlTableResult(url, queryString)
+    return requestAsSparqlTableResult(url, queryString);
   };
 
   const res = {
@@ -134,18 +131,16 @@ WHERE {
 }
 
 interface TypeCountPayload {
-  type: string,
-  count: number,
+  type: string;
+  count: number;
 }
 
 interface QueryInfo<T> {
-  queryString: string,
-  tanstackQueryOptions: T,
+  queryString: string;
+  tanstackQueryOptions: T;
 }
 
-export function typeCountQuery(
-  url: URL,
-) {
+export function typeCountQuery(url: URL) {
   const queryString = `
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 SELECT
@@ -171,16 +166,13 @@ ORDER BY DESC(?count)
     tanstackQueryOptions: queryOptions({
       queryKey: ["typeCountQuery", url],
       queryFn,
-    })
+    }),
   } satisfies QueryInfo<unknown>;
 
   return res;
 }
 
-export function typePropertiesQuery(
-  url: URL,
-  rdfType: string,
-) {
+export function typePropertiesQuery(url: URL, rdfType: string) {
   const queryString = `
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 SELECT
@@ -208,11 +200,7 @@ WHERE {
   return res;
 }
 
-export function archetypesForTypeQuery(
-  url: URL,
-  rdfType: string,
-  properties: string[],
-) {
+export function archetypesForTypeQuery(url: URL, rdfType: string, properties: string[]) {
   const iToVar = (i: number) => `?propExists${i}`;
   const iToTmpObJVar = (i: number) => `?tmpObj${i}`;
 
@@ -225,7 +213,7 @@ BIND(EXISTS {
   // "1" then properties[i] is in the archetype.
   // NOTE: IF(x, 1, 0) is used to convert a boolean to int.
 
-      const queryString = `
+  const queryString = `
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 SELECT
   ?archetypeString
@@ -245,38 +233,39 @@ ORDER BY DESC(?count)
   // NOTE: Initially grouping was done by all the `iToVar` variables but this fails in some
   // endpoints like DBPedia which set the max grouping/distinct limit to 100 variables. To
   // circumvent that, a string is built instead and grouping is then done by just that string.
-  const queryFn: () => Promise<{ archetype: Set<string>, count: number }[]> = async () => {
+  const queryFn: () => Promise<{ archetype: Set<string>; count: number }[]> = async () => {
     const tableRes = await requestAsSparqlTableResult(url, queryString);
 
-    const res: { archetype: Set<string>, count: number }[] = tableRes.results.bindings.map((item) => {
-      const archetypeString = item.archetypeString.value;
+    const res: { archetype: Set<string>; count: number }[] = tableRes.results.bindings.map(
+      (item) => {
+        const archetypeString = item.archetypeString.value;
 
-      // NOTE: Validate string length
-      if (archetypeString.length !== properties.length) {
-        throw new Error(
-          "Query returned string with unexpected size, expected size"
-            +`${properties.length}, got ${archetypeString.length}`
-        );
-      }
-
-
-      const archetypeArray: string[] = [];
-
-      [...archetypeString].forEach((val, i) => {
-        if (val === "1") {
-          archetypeArray.push(properties[i]);
-        } else if (val === "0"){
-          return;
-        } else {
-          throw new Error(`Unexpected char in archetypeString "${val}"`)
+        // NOTE: Validate string length
+        if (archetypeString.length !== properties.length) {
+          throw new Error(
+            "Query returned string with unexpected size, expected size" +
+              `${properties.length}, got ${archetypeString.length}`,
+          );
         }
-      });
 
-      return {
-        archetype: new Set(archetypeArray),
-        count: Number(item.count.value),
-      };
-    });
+        const archetypeArray: string[] = [];
+
+        archetypeString.split("").forEach((val, i) => {
+          if (val === "1") {
+            archetypeArray.push(properties[i]);
+          } else if (val === "0") {
+            return;
+          } else {
+            throw new Error(`Unexpected char in archetypeString "${val}"`);
+          }
+        });
+
+        return {
+          archetype: new Set(archetypeArray),
+          count: Number(item.count.value),
+        };
+      },
+    );
 
     return res;
   };
@@ -286,16 +275,16 @@ ORDER BY DESC(?count)
     tanstackQueryOptions: queryOptions({
       queryKey: ["archetypesForTypeQuery", url, rdfType, properties],
       queryFn,
-    })
+    }),
   } satisfies QueryInfo<unknown>;
 
   return res;
 }
 
 interface ByArchetypeData {
-    subject: string,
-    [key: string]: string,
-};
+  subject: string;
+  [key: string]: string;
+}
 
 export function findByArchetypeQuery(
   url: URL,
@@ -503,11 +492,11 @@ export function formatUniversalPaginatorQuery({
   groupOffset,
   globalLimit,
 }: {
-  queryToWrap: string,
-  idVars: string[],
-  groupLimit: number,
-  groupOffset: number,
-  globalLimit: number,
+  queryToWrap: string;
+  idVars: string[];
+  groupLimit: number;
+  groupOffset: number;
+  globalLimit: number;
 }): string {
   const selectedVars = idVars.map((varName) => `?${varName}`).join(" ");
 
@@ -530,12 +519,8 @@ OFFSET ${groupOffset}`;
   const fmt = [
     preamble,
     "SELECT * WHERE {",
-    lineAwareIndent([
-      "{", lineAwareIndent(distinctQuery), "}"
-    ].join("\n")),
-    lineAwareIndent([
-      "{", lineAwareIndent(main), "}"
-    ].join("\n")),
+    lineAwareIndent(["{", lineAwareIndent(distinctQuery), "}"].join("\n")),
+    lineAwareIndent(["{", lineAwareIndent(main), "}"].join("\n")),
     `} LIMIT ${globalLimit}`,
   ].join("\n");
 
@@ -557,17 +542,17 @@ export function formatUniversalPaginatorQueryCounter({
   groupedRowCountVar,
 }: {
   /** Query about which the info is retrieved. */
-  queryToWrap: string,
+  queryToWrap: string;
   /** Columns that are used as a composite key. */
-  idVars: string[],
+  idVars: string[];
   /** Name of the variable that will hold global row count. */
-  globalRowCountVar: string,
+  globalRowCountVar: string;
   /** Name of the variable that will hold grouped row count. */
-  groupedRowCountVar: string,
+  groupedRowCountVar: string;
   /** Max count of grouped rows. */
-  groupLimit?: number,
+  groupLimit?: number;
   /** Max count of total rows. */
-  globalLimit?: number,
+  globalLimit?: number;
 }): string {
   const colsFmt = idVars.map((colName) => `?${colName}`).join(" ");
 
@@ -583,11 +568,13 @@ export function formatUniversalPaginatorQueryCounter({
     `(COUNT(*) AS ?${globalRowCountVar})`,
     `(COUNT(DISTINCT *) AS ?${groupedRowCountVar})`,
     "{",
-    lineAwareIndent([
-      `SELECT ${colsFmt} WHERE {`,
-      lineAwareIndent(main),
-      ["}", ...(globalLimit ? [`LIMIT ${globalLimit}`] : [])].join(" "),
-    ].join("\n")),
+    lineAwareIndent(
+      [
+        `SELECT ${colsFmt} WHERE {`,
+        lineAwareIndent(main),
+        ["}", ...(globalLimit ? [`LIMIT ${globalLimit}`] : [])].join(" "),
+      ].join("\n"),
+    ),
     "}",
   ].join("\n");
 

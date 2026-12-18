@@ -1,9 +1,9 @@
 import type { SparqlTableResult } from "@/sparql_queries";
 
 export interface QueryStoreProvider {
-  storeFromTtl: ({}: { ttl: string }) => Promise<QueryStore>,
+  storeFromTtl: (args: { ttl: string }) => Promise<QueryStore>;
 }
 
 export interface QueryStore {
-  executeQuery: ({}: { query: string }) => Promise<SparqlTableResult>,
+  executeQuery: (args: { query: string }) => Promise<SparqlTableResult>;
 }

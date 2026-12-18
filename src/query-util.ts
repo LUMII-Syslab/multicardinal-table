@@ -1,4 +1,4 @@
-import { Parser } from '@traqula/parser-sparql-1-1';
+import { Parser } from "@traqula/parser-sparql-1-1";
 import {
   AstTransformer,
   AstFactory,
@@ -7,25 +7,25 @@ import {
   type TripleNesting,
   type QuerySelect,
   type Expression,
-} from '@traqula/rules-sparql-1-1';
-import { Generator } from '@traqula/generator-sparql-1-1';
-import Graph from 'graphology';
+} from "@traqula/rules-sparql-1-1";
+import { Generator } from "@traqula/generator-sparql-1-1";
+import Graph from "graphology";
 import { dfsFromNode } from "graphology-traversal";
 import { produce } from "immer";
-import { valueEqual } from './func-util';
+import { valueEqual } from "./func-util";
 
-type Ast = ReturnType<InstanceType<(typeof Parser)>["parse"]>
+type Ast = ReturnType<InstanceType<typeof Parser>["parse"]>;
 // NOTE: Defining values that are encountered but not added in type definitions
 type FixedAst = Ast & {
-  context: ContextDefinition[],
-}
+  context: ContextDefinition[];
+};
 
 export function rewriteQueryWithPrefixes({
   query,
-  prefixInfo
+  prefixInfo,
 }: {
-  query: string,
-  prefixInfo: { prefix: string, uri: string }[]
+  query: string;
+  prefixInfo: { prefix: string; uri: string }[];
 }): string {
   const parser = new Parser();
   const transformer = new AstTransformer();
@@ -36,52 +36,52 @@ export function rewriteQueryWithPrefixes({
 
   const usedPrefixes = new Set<string>();
 
-  const newAst = transformer.transformNodeSpecific<"unsafe", typeof ast>(ast, {}, {
-    // NOTE: do not traverse prefix definitions to avoid overriding
-    contextDef: {
-      prefix: {
-        preVisitor: () => {
-          return {
-            continue: false,
-          }
-        }
-      },
-    },
-    term: {
-      namedNode: {
-        transform(op) {
-          // NOTE: Skip already prefixed variables
-          // NOTE: prefix property can exist
-          if ((op as any)?.prefix !== undefined) return op;
-
-          const maybePrefix = prefixInfo.find((it) => op.value.startsWith(it.uri));
-
-          if (!maybePrefix) return op;
-
-          const { prefix, uri } = maybePrefix;
-
-          usedPrefixes.add(prefix);
-          const value = op.value.slice(uri.length);
-
-          return F.termNamed(op.loc, value, prefix);
+  const newAst = transformer.transformNodeSpecific<"unsafe", typeof ast>(
+    ast,
+    {},
+    {
+      // NOTE: do not traverse prefix definitions to avoid overriding
+      contextDef: {
+        prefix: {
+          preVisitor: () => {
+            return {
+              continue: false,
+            };
+          },
         },
       },
-    }
-  }) as FixedAst;
+      term: {
+        namedNode: {
+          transform(op) {
+            // NOTE: Skip already prefixed variables
+            // NOTE: prefix property can exist
+            if ((op as { prefix?: unknown }).prefix !== undefined) return op;
 
-  const alreadyDefinedPrefixes = new Set<string>(newAst
-    .context
-    .flatMap((it) => (it.subType === "prefix") ? it.key : []));
+            const maybePrefix = prefixInfo.find((it) => op.value.startsWith(it.uri));
+
+            if (!maybePrefix) return op;
+
+            const { prefix, uri } = maybePrefix;
+
+            usedPrefixes.add(prefix);
+            const value = op.value.slice(uri.length);
+
+            return F.termNamed(op.loc, value, prefix);
+          },
+        },
+      },
+    },
+  ) as FixedAst;
+
+  const alreadyDefinedPrefixes = new Set<string>(
+    newAst.context.flatMap((it) => (it.subType === "prefix" ? it.key : [])),
+  );
 
   // FIXME: If already-defined prefix URI does not match provided value, we have to handle it
   const prefixDecls = prefixInfo
     .filter((it) => usedPrefixes.has(it.prefix))
     .filter((it) => !alreadyDefinedPrefixes.has(it.prefix))
-    .map((it) => F.contextDefinitionPrefix(
-      F.gen(),
-      it.prefix,
-      F.termNamed(F.gen(), it.uri)
-    ));
+    .map((it) => F.contextDefinitionPrefix(F.gen(), it.prefix, F.termNamed(F.gen(), it.uri)));
 
   // NOTE: merge new prefixes
   const finalAst = {
@@ -94,11 +94,7 @@ export function rewriteQueryWithPrefixes({
   return newQuery;
 }
 
-export function findVars({
-  query,
-}: {
-  query: string,
-}): string[] {
+export function findVars({ query }: { query: string }): string[] {
   const parser = new Parser();
   const transformer = new AstTransformer();
 
@@ -118,18 +114,15 @@ export function findVars({
   return [...vars];
 }
 
-
 /**
  * Split query with the intention of nesting into subqueries.
  *
  * @return Two parts -- preamble that can't be nested and main that can be
  */
-export function splitQueryPreamble(
-  query: string,
-): { preamble: string, main: string } {
+export function splitQueryPreamble(query: string): { preamble: string; main: string } {
   const parser = new Parser({
     defaultContext: { astFactory: new AstFactory() },
-    lexerConfig: { positionTracking: 'full' },
+    lexerConfig: { positionTracking: "full" },
   });
 
   const ast = parser.parse(query);
@@ -160,7 +153,7 @@ export function isQueryValid(query: string) {
   try {
     parser.parse(query);
     return true;
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -171,8 +164,7 @@ export function isQueryValid(query: string) {
 export function flattenOptionalPatterns(query: string): string {
   const res = query.replace(
     /OPTIONAL\s*\{\s*(.*)\s*\}/g,
-    (_, pattern: string) =>
-      `OPTIONAL { ${pattern.replace(/\s+/g, ' ').trim()} }`,
+    (_, pattern: string) => `OPTIONAL { ${pattern.replace(/\s+/g, " ").trim()} }`,
   );
 
   return res;
@@ -191,47 +183,49 @@ export function reorderOptional(query: string): string {
 
   const ast = parser.parse(query);
 
-  const newAst = transformer.transformNodeSpecific<"unsafe", typeof ast>(ast, {}, {
-    pattern: {
-      group: {
-        transform: (op) => {
-          // NOTE: A union whose branches consist only of BGPs is treated the same as a BGP.
-          const isBgpLike = (pattern: Pattern): boolean => {
-            if (pattern.type !== "pattern") return false;
-            if (pattern.subType === "bgp") return true;
-            if (pattern.subType === "union") {
-              return pattern.patterns.every((branch) =>
-                branch.type === "pattern" &&
-                branch.subType === "group" &&
-                branch.patterns.every((it) => it.type === "pattern" && it.subType === "bgp")
-              );
-            }
-            return false;
-          };
+  const newAst = transformer.transformNodeSpecific<"unsafe", typeof ast>(
+    ast,
+    {},
+    {
+      pattern: {
+        group: {
+          transform: (op) => {
+            // NOTE: A union whose branches consist only of BGPs is treated the same as a BGP.
+            const isBgpLike = (pattern: Pattern): boolean => {
+              if (pattern.type !== "pattern") return false;
+              if (pattern.subType === "bgp") return true;
+              if (pattern.subType === "union") {
+                return pattern.patterns.every(
+                  (branch) =>
+                    branch.type === "pattern" &&
+                    branch.subType === "group" &&
+                    branch.patterns.every((it) => it.type === "pattern" && it.subType === "bgp"),
+                );
+              }
+              return false;
+            };
 
-          const groupedPatterns = Map.groupBy(
-            op.patterns,
-            (pattern) => {
+            const groupedPatterns = Map.groupBy(op.patterns, (pattern) => {
               if (isBgpLike(pattern)) return "bgp";
               if (pattern.type === "pattern" && pattern.subType === "optional") return "optional";
               return "rest";
-            }
-          );
+            });
 
-          const bgpPatterns = groupedPatterns.get("bgp") || [];
-          const optionalPatterns = groupedPatterns.get("optional") || [];
-          const restPatterns = groupedPatterns.get("rest") || [];
+            const bgpPatterns = groupedPatterns.get("bgp") || [];
+            const optionalPatterns = groupedPatterns.get("optional") || [];
+            const restPatterns = groupedPatterns.get("rest") || [];
 
-          const transformed: typeof op = {
-            ...op,
-            patterns: [...bgpPatterns, ...optionalPatterns, ...restPatterns],
-          }
+            const transformed: typeof op = {
+              ...op,
+              patterns: [...bgpPatterns, ...optionalPatterns, ...restPatterns],
+            };
 
-          return transformed;
+            return transformed;
+          },
         },
       },
     },
-  });
+  );
 
   const newQuery = generator.generate(newAst);
 
@@ -253,7 +247,7 @@ export function dropUselessOptionals(query: string): string {
       transform: (it) => {
         if (it.subType !== "select") return it;
         return dropUselessOptionalsNonRecursive(it);
-      }
+      },
     },
   });
 
@@ -275,24 +269,21 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
 
   // NOTE: Simplified structure that is used for gathering BGP{...} and OPIONAL{BGP{...}}
   interface SimplePattern {
-    tripleNesting: TripleNesting,
-    optional: boolean,
+    tripleNesting: TripleNesting;
+    optional: boolean;
   }
 
   // NOTE: Ensure that every pattern is either optional or bgp and collect them in a flat list
-  function flattenPatterns(
-    patterns: Pattern[],
-    inheritedOptional: boolean,
-  ): SimplePattern[] {
+  function flattenPatterns(patterns: Pattern[], inheritedOptional: boolean): SimplePattern[] {
     return patterns.flatMap((it) => {
       if (it.type === "pattern" && it.subType === "bgp") {
         return it.triples.map((tripleNesting) => {
           // NOTE: This type happens with blank nodes, we don't handle that
           if (tripleNesting.type === "tripleCollection") throw "unexpected";
-          return ({
+          return {
             tripleNesting,
             optional: inheritedOptional,
-          })
+          };
         });
       }
       if (it.type === "pattern" && it.subType === "optional") {
@@ -310,15 +301,16 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     (it.type === "pattern" && it.subType === "values") ||
     (it.type === "pattern" && it.subType === "bind" && it.expression.type === "term");
   const isSimpleFilter = (it: Pattern) =>
-    it.type === "pattern" && it.subType === "filter" && filterExpressionVars(it.expression) !== null;
+    it.type === "pattern" &&
+    it.subType === "filter" &&
+    filterExpressionVars(it.expression) !== null;
 
   const firstExtraIndex = select.where.patterns.findIndex((it) => !isTriplePattern(it));
-  const triplePatterns = firstExtraIndex === -1
-    ? select.where.patterns
-    : select.where.patterns.slice(0, firstExtraIndex);
-  const extraPatterns = firstExtraIndex === -1
-    ? []
-    : select.where.patterns.slice(firstExtraIndex);
+  const triplePatterns =
+    firstExtraIndex === -1
+      ? select.where.patterns
+      : select.where.patterns.slice(0, firstExtraIndex);
+  const extraPatterns = firstExtraIndex === -1 ? [] : select.where.patterns.slice(firstExtraIndex);
 
   if (!extraPatterns.every((it) => isBindOrValues(it) || isSimpleFilter(it))) return select;
 
@@ -330,15 +322,15 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     simplePatterns = flattenPatterns(triplePatterns, false);
   } catch (e) {
     if (e === "unexpected") simplePatterns = null;
-    else throw(e);
+    else throw e;
   }
 
   if (!simplePatterns) return select;
 
   interface GraphTriple {
-    from: string,
-    to: string,
-    pattern: SimplePattern,
+    from: string;
+    to: string;
+    pattern: SimplePattern;
   }
 
   // NOTE: Variables introduced by BIND and VALUES are always bound, so they count as known
@@ -352,7 +344,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   let knownVars = simplePatterns
     .filter((it) => !it.optional)
     .flatMap((it) => [it.tripleNesting.subject, it.tripleNesting.object])
-    .flatMap((it) => (it.subType === "variable") ? [it.value] : [])
+    .flatMap((it) => (it.subType === "variable" ? [it.value] : []))
     .concat(extraVars);
 
   function isKnown(val: string) {
@@ -360,22 +352,26 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   }
 
   interface ProcessingAnswer {
-    decision: {
-      type: "discard"
-    } | {
-      type: "addGraph", graphTriple: GraphTriple
-    } |
-    {
-      type: "processAgain",
-    },
-    pattern: SimplePattern,
+    decision:
+      | {
+          type: "discard";
+        }
+      | {
+          type: "addGraph";
+          graphTriple: GraphTriple;
+        }
+      | {
+          type: "processAgain";
+        };
+    pattern: SimplePattern;
   }
 
   function processPatterns(toProcess: SimplePattern[]): ProcessingAnswer[] {
-    const discard = (pattern: SimplePattern) => ({
-      decision: { type: "discard" },
-      pattern,
-    }) satisfies ProcessingAnswer;
+    const discard = (pattern: SimplePattern) =>
+      ({
+        decision: { type: "discard" },
+        pattern,
+      }) satisfies ProcessingAnswer;
 
     return toProcess.map((pattern): ProcessingAnswer => {
       const a = pattern.tripleNesting.subject;
@@ -389,14 +385,16 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
         const bKnown = isKnown(b.value);
         // NOTE: if both are known, this does not add additional information
         if (aKnown && bKnown) return discard(pattern);
-        if (aKnown && !bKnown) return {
-          decision: { type: "addGraph", graphTriple: { from: b.value, to: a.value, pattern } },
-          pattern
-        };
-        if (!aKnown && bKnown) return {
-          decision: { type: "addGraph", graphTriple: { from: a.value, to: b.value, pattern } },
-          pattern,
-        };
+        if (aKnown && !bKnown)
+          return {
+            decision: { type: "addGraph", graphTriple: { from: b.value, to: a.value, pattern } },
+            pattern,
+          };
+        if (!aKnown && bKnown)
+          return {
+            decision: { type: "addGraph", graphTriple: { from: a.value, to: b.value, pattern } },
+            pattern,
+          };
 
         // NOTE: Both are unknown and further connection might be discovered in the future
         return { decision: { type: "processAgain" }, pattern };
@@ -412,19 +410,23 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   // Ultimately that should mean that all the edges are dangling and are not connected to known
   // vars.
   while (processRes.some((it) => it.decision.type !== "processAgain")) {
-    const addGraphItems = processRes
-      .flatMap((it) => (it.decision.type === "addGraph") ? it.decision.graphTriple : []);
+    const addGraphItems = processRes.flatMap((it) =>
+      it.decision.type === "addGraph" ? it.decision.graphTriple : [],
+    );
 
     graphTriples = graphTriples.concat(addGraphItems);
     knownVars = knownVars.concat(addGraphItems.flatMap((it) => [it.from, it.to]));
 
-    toProcess = processRes
-      .flatMap((it) => (it.decision.type === "processAgain") ? it.pattern : []);
+    toProcess = processRes.flatMap((it) => (it.decision.type === "processAgain" ? it.pattern : []));
     processRes = processPatterns(toProcess);
   }
 
   // NOTE: Multi graph, because the same pair of variables can be connected by several patterns
-  const graph = new Graph<{}, { simplePattern: SimplePattern | null }, {}>({ type: "mixed", multi: true });
+  const graph = new Graph<
+    Record<string, never>,
+    { simplePattern: SimplePattern | null },
+    Record<string, never>
+  >({ type: "mixed", multi: true });
 
   for (const pattern of simplePatterns) {
     if (pattern.optional) continue;
@@ -464,7 +466,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   });
 
   const keyVars = [
-    ...select.variables.flatMap((it) => (it.type === "term") ? it.value : []),
+    ...select.variables.flatMap((it) => (it.type === "term" ? it.value : [])),
     ...filterVars,
   ];
 
@@ -565,20 +567,14 @@ export function flattenUselessSubqueries(query: string): string {
     return [...a.values()].every((it) => b.has(it));
   }
 
-  function sameVars(
-    a: QuerySelect["variables"],
-    b: QuerySelect["variables"],
-  ): boolean {
+  function sameVars(a: QuerySelect["variables"], b: QuerySelect["variables"]): boolean {
     return valueEqual(
-      a.map(({ loc, ...rest }) => rest),
-      b.map(({ loc, ...rest }) => rest),
+      a.map(({ loc: _loc, ...rest }) => rest),
+      b.map(({ loc: _loc, ...rest }) => rest),
     );
   }
 
-  function canFlatten(
-    fragment: QuerySelect,
-    parentSelect: QuerySelect | null,
-  ): boolean {
+  function canFlatten(fragment: QuerySelect, parentSelect: QuerySelect | null): boolean {
     if (fragment.solutionModifiers.group) {
       return false;
     }
@@ -591,8 +587,9 @@ export function flattenUselessSubqueries(query: string): string {
 
     // NOTE: Like LIMIT, DISTINCT is inherited by the parent, which is only correct if both project
     // the same variables.
-    if ((fragment.distinct || fragment.solutionModifiers.limitOffset)
-      && !sameVars(fragment.variables, parentSelect?.variables ?? [])
+    if (
+      (fragment.distinct || fragment.solutionModifiers.limitOffset) &&
+      !sameVars(fragment.variables, parentSelect?.variables ?? [])
     ) {
       return false;
     }
@@ -604,8 +601,11 @@ export function flattenUselessSubqueries(query: string): string {
 
       // TODO: Handle patterns
       // NOTE: Only handling terms because it is easier.
-      if (!parentSelect.variables.every((it) => it.type === "term")
-        && !fragment.variables.every((it) => it.type === "term")) return false;
+      if (
+        !parentSelect.variables.every((it) => it.type === "term") &&
+        !fragment.variables.every((it) => it.type === "term")
+      )
+        return false;
 
       // NOTE: A subquery without solution modifiers that projects every variable of its pattern is just
       // a join with the parent. Such a subquery can be merged into any parent, regardless of siblings.
@@ -631,9 +631,7 @@ export function flattenUselessSubqueries(query: string): string {
         .filter((it) => it.type === "term")
         .map((it) => it.value);
 
-      const thisVars = fragment.variables
-        .filter((it) => it.type === "term")
-        .map((it) => it.value);
+      const thisVars = fragment.variables.filter((it) => it.type === "term").map((it) => it.value);
 
       // NOTE: Not sure if this check is needed if `plainSubqueryInQuery` assertion is done but for
       // more general cases it may be needed.
@@ -647,10 +645,10 @@ export function flattenUselessSubqueries(query: string): string {
   }
 
   type ParentOverride =
-    | { type: "parentOverride", subType: "setLimit", value: number }
-    | { type: "parentOverride", subType: "setDistinct" };
+    | { type: "parentOverride"; subType: "setLimit"; value: number }
+    | { type: "parentOverride"; subType: "setDistinct" };
 
-  function usePatterns(
+  function applyPatterns(
     patternRes: (Pattern | ParentOverride)[],
     parentSelect: QuerySelect,
   ): QuerySelect {
@@ -670,7 +668,7 @@ export function flattenUselessSubqueries(query: string): string {
         if (it.subType === "setDistinct") {
           draft.distinct = true;
         }
-      })
+      });
     });
   }
 
@@ -688,14 +686,17 @@ export function flattenUselessSubqueries(query: string): string {
       // (a LIMIT or DISTINCT of a branch can only be flattened when the parent is a plain subquery).
       if (it.type === "pattern" && it.subType === "union") {
         return produce(it, (draft) => {
-          draft.patterns = it.patterns.flatMap((branch) =>
-            processPatterns([branch], null)
-              .flatMap((res) => (res.type === "parentOverride" ? [] : res)),
-          ).map((pattern) => {
-            // NOTE: Union requires all patterns to be groups, thus we wrap them when needed.
-            if (pattern.type === "pattern" && pattern.subType === "group") return pattern;
-            return F.patternGroup([pattern], F.gen())
-          });
+          draft.patterns = it.patterns
+            .flatMap((branch) =>
+              processPatterns([branch], null).flatMap((res) =>
+                res.type === "parentOverride" ? [] : res,
+              ),
+            )
+            .map((pattern) => {
+              // NOTE: Union requires all patterns to be groups, thus we wrap them when needed.
+              if (pattern.type === "pattern" && pattern.subType === "group") return pattern;
+              return F.patternGroup([pattern], F.gen());
+            });
         });
       }
 
@@ -704,10 +705,12 @@ export function flattenUselessSubqueries(query: string): string {
       // otherwise invalid query is generated.
       if (it.type === "query") {
         if (canFlatten(it, parentSelect)) {
-          const finalLimit = Math.min(...[
-            it.solutionModifiers.limitOffset?.limit,
-            parentSelect?.solutionModifiers.limitOffset?.limit
-          ].filter((it) => it !== undefined));
+          const finalLimit = Math.min(
+            ...[
+              it.solutionModifiers.limitOffset?.limit,
+              parentSelect?.solutionModifiers.limitOffset?.limit,
+            ].filter((it) => it !== undefined),
+          );
 
           const newParentSelect = produce(parentSelect, (draft) => {
             if (!draft) return;
@@ -729,17 +732,17 @@ export function flattenUselessSubqueries(query: string): string {
             { type: "parentOverride", subType: "setLimit", value: finalLimit },
             ...distinctOverrides,
           ];
-        }
-        else return F.patternGroup(
-          [usePatterns(processPatterns(it.where.patterns, it), it)],
-          F.gen(),
-        );
+        } else
+          return F.patternGroup(
+            [applyPatterns(processPatterns(it.where.patterns, it), it)],
+            F.gen(),
+          );
       }
       return it;
     });
   }
 
-  const newAst = usePatterns(processPatterns(ast.where.patterns, ast), ast);
+  const newAst = applyPatterns(processPatterns(ast.where.patterns, ast), ast);
 
   const newQuery = generator.generate(newAst);
   return newQuery;
