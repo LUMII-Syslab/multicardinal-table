@@ -10,6 +10,7 @@
     "test:unit": "vp test --project=unit",
     "test:integration": "vp test --project=integration",
     "test:storybook": "vp test --project=storybook",
+    "test:coverage": "vp test run --coverage --project=unit --project=storybook",
     "dev": "vp dev",
     "build": "vp pack",
     "lint": "vp lint .",

@@ -1367,6 +1367,20 @@ export default defineConfig({
     suppressWarnings: /module level directive "use client"/,
   },
   test: {
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.stories.{ts,tsx}",
+        "src/**/*.d.ts",
+        "src/components/ui/**",
+        "src/test-util/**",
+      ],
+      reporter: ["text", "html", "lcov", "json-summary"],
+      reportsDirectory: "./coverage",
+      reportOnFailure: true,
+    },
     projects: [
       {
         extends: true,
