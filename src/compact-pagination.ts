@@ -2,9 +2,9 @@ import type { MulticardinalTableData } from "./multi-cardinal-table-util";
 import { findVars, splitQueryPreamble } from "./query-util";
 import type { RdfTerm, SparqlTableResult } from "./sparql_queries";
 import { Data, Option, MutableHashMap } from "effect";
-import { Parser } from '@traqula/parser-sparql-1-1';
-import { type SolutionModifierOrder } from '@traqula/rules-sparql-1-1';
-import { Generator } from '@traqula/generator-sparql-1-1';
+import { Parser } from "@traqula/parser-sparql-1-1";
+import { type SolutionModifierOrder } from "@traqula/rules-sparql-1-1";
+import { Generator } from "@traqula/generator-sparql-1-1";
 
 const indentation = "  ";
 const indent = (line: string) => `${indentation}${line}`;
@@ -21,17 +21,16 @@ function formatPropConstraints({
   propNameVar,
   propValVar,
 }: {
-  query: string,
-  idVars: string[],
-  propNameVar: string,
-  propValVar: string,
+  query: string;
+  idVars: string[];
+  propNameVar: string;
+  propValVar: string;
 }): string[] {
   const valueVars: string[] = findVars({ query }).filter((it) => !idVars.includes(it));
 
   // NOTE: N/A value shouldn't ever appear but we have to put some value
-  const makeIfExpr = ([thisVar, ...rest]: string[]): string => thisVar
-    ? `IF(?${propNameVar} = "${thisVar}", ?${thisVar}, ${makeIfExpr(rest)})`
-    : '"N/A"';
+  const makeIfExpr = ([thisVar, ...rest]: string[]): string =>
+    thisVar ? `IF(?${propNameVar} = "${thisVar}", ?${thisVar}, ${makeIfExpr(rest)})` : '"N/A"';
 
   return [
     `VALUES ?${propNameVar} { ${valueVars.map((it) => `"${it}"`).join(" ")} }`,
@@ -53,8 +52,8 @@ function injectOrderBy({
   queryToWrap,
   newQuery,
 }: {
-  queryToWrap: string,
-  newQuery: string,
+  queryToWrap: string;
+  newQuery: string;
 }): string {
   const orderModifier = getOrderModifier(queryToWrap);
   // NOTE: Nothing to inject and thus we can return the query as is
@@ -66,7 +65,7 @@ function injectOrderBy({
   const ast = parser.parse(newQuery);
 
   if (!(ast.type === "query" && ast.subType === "select")) {
-    throw new Error("Expected SELECT query, got something else!")
+    throw new Error("Expected SELECT query, got something else!");
   }
 
   const newAst: typeof ast = {
@@ -89,13 +88,13 @@ export function formatPaginatedQuery({
   propNameVar,
   propValVar,
 }: {
-  queryToWrap: string,
-  idVars: string[],
-  groupLimit: number,
-  groupOffset: number,
-  globalLimit: number,
-  propNameVar: string,
-  propValVar: string,
+  queryToWrap: string;
+  idVars: string[];
+  groupLimit: number;
+  groupOffset: number;
+  globalLimit: number;
+  propNameVar: string;
+  propValVar: string;
 }): string {
   const { preamble, main } = splitQueryPreamble(query);
 
@@ -151,18 +150,21 @@ export function formatPaginatedCounterQuery({
   globalRowCountVar,
   groupedRowCountVar,
 }: {
-  queryToWrap: string,
-  idVars: string[],
-  globalLimit: number,
-  propNameVar: string,
-  propValVar: string,
-  globalRowCountVar: string,
-  groupedRowCountVar: string,
+  queryToWrap: string;
+  idVars: string[];
+  globalLimit: number;
+  propNameVar: string;
+  propValVar: string;
+  globalRowCountVar: string;
+  groupedRowCountVar: string;
 }) {
   const { preamble, main } = splitQueryPreamble(queryToWrap);
 
   const propConstraints = formatPropConstraints({
-    idVars, propNameVar, propValVar, query: queryToWrap,
+    idVars,
+    propNameVar,
+    propValVar,
+    query: queryToWrap,
   });
 
   // NOTE: Initially there used to be a more elegant solution -- first select rows and then only
@@ -184,12 +186,12 @@ export function formatPaginatedCounterQuery({
 
   const formatSelectBind = (valueExpression: string, varName: string) => {
     return `(${valueExpression} AS ?${varName})`;
-  }
+  };
 
   const keyToCountSelection = [
     `SELECT ${fmtVars(idVars)} (COUNT(*) AS ?${perKeyCountVar}) WHERE {`,
     compactRowSelection,
-    `} GROUP BY ${fmtVars(idVars)}`
+    `} GROUP BY ${fmtVars(idVars)}`,
   ].join("\n");
 
   const finalSelections = [
@@ -197,12 +199,9 @@ export function formatPaginatedCounterQuery({
     formatSelectBind(`COUNT(?${perKeyCountVar})`, groupedRowCountVar),
   ].join(" ");
 
-  const finalQuery = [
-    preamble,
-    `SELECT ${finalSelections} WHERE {`,
-    keyToCountSelection,
-    `}`,
-  ].join("\n");
+  const finalQuery = [preamble, `SELECT ${finalSelections} WHERE {`, keyToCountSelection, `}`].join(
+    "\n",
+  );
 
   return finalQuery;
 }
@@ -212,9 +211,9 @@ export function tableToMulticardinalTable({
   propValVar,
   resultingTable,
 }: {
-  resultingTable: SparqlTableResult,
-  propNameVar: string,
-  propValVar: string,
+  resultingTable: SparqlTableResult;
+  propNameVar: string;
+  propValVar: string;
 }): MulticardinalTableData {
   const vars = resultingTable.head.vars;
   if (!vars.includes(propNameVar)) throw new Error(`Could not find ${propNameVar}`);
@@ -222,13 +221,16 @@ export function tableToMulticardinalTable({
 
   const idCols = vars.filter((it) => it !== propNameVar && it !== propValVar);
 
-  type BindingItem = SparqlTableResult["results"]["bindings"][number]
+  type BindingItem = SparqlTableResult["results"]["bindings"][number];
 
-  const collectingMap = MutableHashMap.fromIterable<readonly string[], { item: BindingItem, idTerms: (RdfTerm | null)[] }[]>([]);
+  const collectingMap = MutableHashMap.fromIterable<
+    readonly string[],
+    { item: BindingItem; idTerms: (RdfTerm | null)[] }[]
+  >([]);
 
   resultingTable.results.bindings.forEach((it) => {
     const idTerms = idCols.map((idCol) => {
-      const maybeObj = it[idCol] as typeof it[string] | undefined;
+      const maybeObj = it[idCol] as (typeof it)[string] | undefined;
       return maybeObj ?? null;
     });
     const mapKey = Data.array(idTerms.map((term) => term?.value ?? null));
@@ -236,7 +238,7 @@ export function tableToMulticardinalTable({
       MutableHashMap.modifyAt(mapKey, (items) => {
         const current = Option.getOrElse(items, () => []);
         return Option.some([...current, { item: it, idTerms }]);
-      })
+      }),
     );
   });
 
@@ -244,10 +246,12 @@ export function tableToMulticardinalTable({
     .pipe(MutableHashMap.keys)
     .map((k) => {
       const items = collectingMap.pipe(MutableHashMap.get(k), Option.getOrThrow);
-      const propToVal = items.map(({ item }) => [item[propNameVar].value, item[propValVar]] as const);
+      const propToVal = items.map(
+        ({ item }) => [item[propNameVar].value, item[propValVar]] as const,
+      );
 
       const propMap = new Map<string, RdfTerm[]>();
-      propToVal.forEach(([prop, val]) => propMap.set(prop, [...propMap.get(prop) ?? [], val]));
+      propToVal.forEach(([prop, val]) => propMap.set(prop, [...(propMap.get(prop) ?? []), val]));
 
       return {
         idValues: Object.fromEntries(idCols.map((col, i) => [col, items[0].idTerms[i]] as const)),
@@ -265,8 +269,8 @@ export function tableToMulticardinalTable({
 }
 
 interface CountPayload {
-  globalCount: number,
-  groupedCount: number,
+  globalCount: number;
+  groupedCount: number;
 }
 
 export function tableToCountPayload({
@@ -274,9 +278,9 @@ export function tableToCountPayload({
   globalRowCountVar,
   groupedRowCountVar,
 }: {
-  resultingTable: SparqlTableResult,
-  globalRowCountVar: string,
-  groupedRowCountVar: string,
+  resultingTable: SparqlTableResult;
+  globalRowCountVar: string;
+  groupedRowCountVar: string;
 }): CountPayload {
   const firstRow = resultingTable.results.bindings[0];
   if (!firstRow) throw new Error("No rows!");

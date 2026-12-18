@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
-import type { RdfTerm } from '@/sparql_queries';
-import { ValueCell } from './ValueCell';
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn } from "storybook/test";
+import type { RdfTerm } from "@/sparql_queries";
+import { ValueCell } from "./ValueCell";
 
 const meta = {
   title: "multicardinal-table/ValueCell",
@@ -34,7 +34,9 @@ export const Values: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expect(canvasElement.querySelectorAll("li")).toHaveLength(VALUES.length);
     await expect(canvas.getByText("Hello")).toBeInTheDocument();
-    await expect(canvas.getByRole("link", { name: "https://example.org/resource/1" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: "https://example.org/resource/1" }),
+    ).toBeInTheDocument();
     await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
   },
 };
@@ -58,7 +60,11 @@ export const Loading: Story = {
 };
 
 export const LoadFailed: Story = {
-  args: { value: { data: [], isPending: false, isError: true }, onRetry: fn(), onIncreaseLimit: fn() },
+  args: {
+    value: { data: [], isPending: false, isError: true },
+    onRetry: fn(),
+    onIncreaseLimit: fn(),
+  },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByText("Could not get data")).toBeInTheDocument();
     await expect(canvasElement.querySelectorAll("li")).toHaveLength(0);

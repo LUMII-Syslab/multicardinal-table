@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
-import type { RdfTerm } from '@/sparql_queries';
-import { TermDisplay } from './TermDisplay';
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
+import type { RdfTerm } from "@/sparql_queries";
+import { TermDisplay } from "./TermDisplay";
 
 // NOTE: Terms are rendered inside a fixed-width cell so that long values have to wrap or be cut off
 const CONTAINER_WIDTH = 120;
@@ -27,7 +27,9 @@ const LONG_TEXT = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do
 const UNBREAKABLE_WORD = "adipiscingelitseddoeiusmodtemporincididuntutlaboreetdolore";
 
 function getContainer(canvasElement: HTMLElement): HTMLElement {
-  const container = canvasElement.querySelector<HTMLElement>(`[data-testid="${CONTAINER_TEST_ID}"]`);
+  const container = canvasElement.querySelector<HTMLElement>(
+    `[data-testid="${CONTAINER_TEST_ID}"]`,
+  );
   if (!container) throw new Error("Story container not found");
   return container;
 }
@@ -40,7 +42,7 @@ function getTermRoot(canvasElement: HTMLElement): HTMLElement {
 
 // NOTE: Splits the rendered text into visual lines by grouping characters with the same top position
 function getVisualLines(el: HTMLElement): string[] {
-  const lines: { top: number, text: string }[] = [];
+  const lines: { top: number; text: string }[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
   while (node) {
@@ -67,7 +69,9 @@ async function expectFitsCell(canvasElement: HTMLElement) {
   const root = getTermRoot(canvasElement);
 
   await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
-  await expect(root.getBoundingClientRect().right).toBeLessThanOrEqual(container.getBoundingClientRect().right);
+  await expect(root.getBoundingClientRect().right).toBeLessThanOrEqual(
+    container.getBoundingClientRect().right,
+  );
 }
 
 async function expectCutOffWithEllipsis(canvasElement: HTMLElement) {
@@ -157,7 +161,12 @@ export const LongLanguageTaggedStringKeepsLanguageOnLastLine: Story = {
 };
 
 export const LongUriWrapsAtSlashes: Story = {
-  args: { term: { type: "uri", value: `https://example.org/${LONG_TEXT.replaceAll(" ", "/")}` } satisfies RdfTerm },
+  args: {
+    term: {
+      type: "uri",
+      value: `https://example.org/${LONG_TEXT.replaceAll(" ", "/")}`,
+    } satisfies RdfTerm,
+  },
   play: async ({ canvasElement }) => {
     await expectFitsCell(canvasElement);
     const lines = getVisualLines(getTermRoot(canvasElement));
@@ -169,7 +178,9 @@ export const LongUriWrapsAtSlashes: Story = {
 };
 
 export const LongUriWithUnbreakableSegmentIsCutOffWithEllipsis: Story = {
-  args: { term: { type: "uri", value: `https://example.org/${UNBREAKABLE_WORD}` } satisfies RdfTerm },
+  args: {
+    term: { type: "uri", value: `https://example.org/${UNBREAKABLE_WORD}` } satisfies RdfTerm,
+  },
   play: async ({ canvasElement }) => {
     await expectCutOffWithEllipsis(canvasElement);
     const lines = getVisualLines(getTermRoot(canvasElement));

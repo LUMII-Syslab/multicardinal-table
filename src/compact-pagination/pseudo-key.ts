@@ -1,4 +1,9 @@
-import type { BlankNodePseudoKey, KeyValue, PseudoKey, UnboundPseudoKey } from "@/multi-cardinal-table-util";
+import type {
+  BlankNodePseudoKey,
+  KeyValue,
+  PseudoKey,
+  UnboundPseudoKey,
+} from "@/multi-cardinal-table-util";
 
 export const blankNodePseudoKey: BlankNodePseudoKey = { type: "pseudo-key", kind: "bnode" };
 
@@ -29,7 +34,7 @@ export function keyValueId(value: KeyValue | undefined): unknown {
     const lang = value["xml:lang"] ?? null;
     // NOTE: Engines differ in whether they state the implicit datatypes of simple and language
     // tagged literals
-    const datatype = lang || value.datatype === xsdString ? null : value.datatype ?? null;
+    const datatype = lang || value.datatype === xsdString ? null : (value.datatype ?? null);
     return [value.type, value.value, lang, datatype];
   }
   return [value.type, value.value];

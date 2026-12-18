@@ -6,11 +6,11 @@ import type { LangMatchesConstraint } from "./types";
  * (which also matches `en-US`) or `"*"` (any non-empty language tag).
  */
 export function langMatchesExpression(
-    constraint: LangMatchesConstraint,
-    { term }: ConstraintQueryContext,
+  constraint: LangMatchesConstraint,
+  { term }: ConstraintQueryContext,
 ): string | null {
-    const target = term(constraint.target, "string");
-    const value = term(constraint.value, "string");
-    if (target === null || value === null) return null;
-    return `LANGMATCHES(LANG(${target}), ${value})`;
+  const target = term(constraint.target, "string");
+  const value = term(constraint.value, "string");
+  if (target === null || value === null) return null;
+  return `LANGMATCHES(LANG(${target}), ${value})`;
 }

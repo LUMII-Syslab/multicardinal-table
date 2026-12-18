@@ -1,12 +1,23 @@
-import { Parser } from '@traqula/parser-sparql-1-1';
-import { Generator } from '@traqula/generator-sparql-1-1';
-import { AstFactory, type Ordering } from '@traqula/rules-sparql-1-1';
-import { fmtVars, formatTermAsLiteral, getOrderModifier, lineAwareIndent } from "@/compact-pagination/util";
+import { Parser } from "@traqula/parser-sparql-1-1";
+import { Generator } from "@traqula/generator-sparql-1-1";
+import { AstFactory, type Ordering } from "@traqula/rules-sparql-1-1";
+import {
+  fmtVars,
+  formatTermAsLiteral,
+  getOrderModifier,
+  lineAwareIndent,
+} from "@/compact-pagination/util";
 import type { MulticardinalTableData } from "@/multi-cardinal-table-util";
 import { splitQueryPreamble } from "@/query-util";
 import type { RdfTerm, SparqlTableResult } from "@/sparql_queries";
 import { formatCellQuery, type CellRequest } from "./cell";
-import { blankNodePseudoKey, isBlankNodePseudoKey, isUnboundPseudoKey, pseudoKeyVar, unboundPseudoKey } from "./pseudo-key";
+import {
+  blankNodePseudoKey,
+  isBlankNodePseudoKey,
+  isUnboundPseudoKey,
+  pseudoKeyVar,
+  unboundPseudoKey,
+} from "./pseudo-key";
 
 export type Key = MulticardinalTableData["rows"][number]["idValues"];
 
@@ -88,7 +99,9 @@ function formatKeyMatch(idVars: string[], key: Key): string {
     if (!value) return [];
     if (isUnboundPseudoKey(value)) return [`${rankVar} = ${keyRanks.unbound}`];
     if (isBlankNodePseudoKey(value)) return [`${rankVar} = ${keyRanks.bnode}`];
-    return [`(${rankVar} = ${keyRanks.term} && ${formatSameTerm(`?${keyValueVar(idVar)}`, value)})`];
+    return [
+      `(${rankVar} = ${keyRanks.term} && ${formatSameTerm(`?${keyValueVar(idVar)}`, value)})`,
+    ];
   });
   return conditions.length === 0 ? "true" : conditions.join(" && ");
 }
@@ -134,10 +147,10 @@ export function formatKeyQuery({
   excludedKeys,
   groupLimit,
 }: {
-  queryToWrap: string,
-  idVars: string[],
-  excludedKeys: Key[],
-  groupLimit: number,
+  queryToWrap: string;
+  idVars: string[];
+  excludedKeys: Key[];
+  groupLimit: number;
 }) {
   const { preamble, main } = splitQueryPreamble(queryToWrap);
 
@@ -171,8 +184,8 @@ export function parseKeyQueryResults({
   table,
   idVars,
 }: {
-  table: SparqlTableResult,
-  idVars: string[],
+  table: SparqlTableResult;
+  idVars: string[];
 }): Key[] {
   // NOTE: There might be more vars but as long as we have the required ones, it is fine.
   if (!idVars.every((varName) => table.head.vars.includes(keyRankVar(varName)))) {
@@ -202,11 +215,11 @@ export async function fetchKeys({
   groupLimit,
   runQuery,
 }: {
-  queryToWrap: string,
-  idVars: string[],
-  excludedKeys: Key[],
-  groupLimit: number,
-  runQuery: (query: string) => Promise<SparqlTableResult>,
+  queryToWrap: string;
+  idVars: string[];
+  excludedKeys: Key[];
+  groupLimit: number;
+  runQuery: (query: string) => Promise<SparqlTableResult>;
 }): Promise<Key[]> {
   const query = formatKeyQuery({ queryToWrap, idVars, excludedKeys, groupLimit });
   return parseKeyQueryResults({ table: await runQuery(query), idVars });
@@ -219,21 +232,23 @@ export function formatPaginatedQuery({
   propNameVar,
   propValVar,
 }: {
-  cellRequests: CellRequest[],
-  queryToWrap: string,
-  idVars: string[],
-  propNameVar: string,
-  propValVar: string,
+  cellRequests: CellRequest[];
+  queryToWrap: string;
+  idVars: string[];
+  propNameVar: string;
+  propValVar: string;
 }): string {
   const { preamble, main } = splitQueryPreamble(queryToWrap);
 
-  const cellQueries = cellRequests.map((cellRequest) => formatCellQuery({
-    baseQuery: main,
-    cellRequest,
-    idVars,
-    propNameVar,
-    propValVar,
-  }));
+  const cellQueries = cellRequests.map((cellRequest) =>
+    formatCellQuery({
+      baseQuery: main,
+      cellRequest,
+      idVars,
+      propNameVar,
+      propValVar,
+    }),
+  );
 
   const finalQuery = `${preamble}
   SELECT DISTINCT ${fmtVars([...idVars, ...idVars.map(pseudoKeyVar), propNameVar, propValVar])} WHERE {

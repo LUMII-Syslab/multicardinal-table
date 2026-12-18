@@ -1,6 +1,12 @@
 import { formatPaginatedQuery } from "@/compact-pagination/granular-compact-pagination";
 import { type CellRequest, type MCTCell } from "@/compact-pagination/cell";
-import { blankNodePseudoKey, blankPseudoKeyMarker, keyValueId, pseudoKeyVar, unboundPseudoKey } from "@/compact-pagination/pseudo-key";
+import {
+  blankNodePseudoKey,
+  blankPseudoKeyMarker,
+  keyValueId,
+  pseudoKeyVar,
+  unboundPseudoKey,
+} from "@/compact-pagination/pseudo-key";
 import type { KeyValue } from "@/multi-cardinal-table-util";
 import type { RdfTerm, SparqlTableResult } from "@/sparql_queries";
 import type { Props } from "./shared";
@@ -39,12 +45,14 @@ type Binding = SparqlTableResult["results"]["bindings"][number];
  * unbound pseudo-keys.
  */
 function bindingKey(binding: Binding, idVars: string[]): CellRequest["key"] {
-  return Object.fromEntries(idVars.map((idVar) => {
-    const isBlank = binding[pseudoKeyVar(idVar)]?.value === blankPseudoKeyMarker;
-    // NOTE: Every row of a cell query has its id vars bound, unless the key is an unbound pseudo-key
-    const value: KeyValue = isBlank ? blankNodePseudoKey : binding[idVar] ?? unboundPseudoKey;
-    return [idVar, value] as const;
-  }));
+  return Object.fromEntries(
+    idVars.map((idVar) => {
+      const isBlank = binding[pseudoKeyVar(idVar)]?.value === blankPseudoKeyMarker;
+      // NOTE: Every row of a cell query has its id vars bound, unless the key is an unbound pseudo-key
+      const value: KeyValue = isBlank ? blankNodePseudoKey : (binding[idVar] ?? unboundPseudoKey);
+      return [idVar, value] as const;
+    }),
+  );
 }
 
 /**
@@ -57,11 +65,11 @@ async function fetchCellBatch({
   queryCallback,
   signal,
 }: {
-  baseQuery: string,
-  idVars: string[],
-  cellRequests: CellRequest[],
-  queryCallback: QueryCallback,
-  signal: AbortSignal,
+  baseQuery: string;
+  idVars: string[];
+  cellRequests: CellRequest[];
+  queryCallback: QueryCallback;
+  signal: AbortSignal;
 }): Promise<MCTCell[]> {
   const propNameVar = "__propName";
   const propValVar = "__propVal";
@@ -80,7 +88,10 @@ async function fetchCellBatch({
   // NOTE: Values are deduplicated per cell, in case the endpoint returns the same row twice
   const valuesById = new Map<string, Map<string, RdfTerm>>();
   resultingTable.results.bindings.forEach((binding) => {
-    const id = cellId({ column: binding[propNameVar].value, key: bindingKey(binding, idVars) }, idVars);
+    const id = cellId(
+      { column: binding[propNameVar].value, key: bindingKey(binding, idVars) },
+      idVars,
+    );
     const value = binding[propValVar];
     const values = valuesById.get(id) ?? new Map<string, RdfTerm>();
     values.set(JSON.stringify(keyValueId(value)), value);
@@ -96,10 +107,10 @@ async function fetchCellBatch({
 }
 
 interface PendingLoad {
-  cellRequest: CellRequest,
-  signal: AbortSignal,
-  resolve: (cell: MCTCell) => void,
-  reject: (error: unknown) => void,
+  cellRequest: CellRequest;
+  signal: AbortSignal;
+  resolve: (cell: MCTCell) => void;
+  reject: (error: unknown) => void;
 }
 
 /**
@@ -112,10 +123,10 @@ export function createCellBatcher({
   queryCallback,
   batchingStrategy,
 }: {
-  baseQuery: string,
-  idVars: string[],
-  queryCallback: QueryCallback,
-  batchingStrategy: BatchingStrategy,
+  baseQuery: string;
+  idVars: string[];
+  queryCallback: QueryCallback;
+  batchingStrategy: BatchingStrategy;
 }) {
   let pending: PendingLoad[] = [];
   let scheduled = false;
@@ -146,12 +157,24 @@ export function createCellBatcher({
       // other requests still need its results
       const controller = new AbortController();
       let activeCount = entries.length;
-      entries.forEach((entry) => entry.signal.addEventListener("abort", () => {
-        activeCount -= 1;
-        if (activeCount === 0) controller.abort(entry.signal.reason);
-      }, { once: true }));
+      entries.forEach((entry) =>
+        entry.signal.addEventListener(
+          "abort",
+          () => {
+            activeCount -= 1;
+            if (activeCount === 0) controller.abort(entry.signal.reason);
+          },
+          { once: true },
+        ),
+      );
 
-      fetchCellBatch({ baseQuery, idVars, cellRequests: batch, queryCallback, signal: controller.signal })
+      fetchCellBatch({
+        baseQuery,
+        idVars,
+        cellRequests: batch,
+        queryCallback,
+        signal: controller.signal,
+      })
         .then((cells) => entries.forEach((entry, i) => entry.resolve(cells[i])))
         .catch((error: unknown) => entries.forEach((entry) => entry.reject(error)));
     });

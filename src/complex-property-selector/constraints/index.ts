@@ -19,17 +19,21 @@ export type Constraint = EqualsConstraint | LangEqualsConstraint | LangMatchesCo
 export type ConstraintSubType = Constraint["subType"];
 
 type ConstraintDefinitions = {
-    [K in ConstraintSubType]: ConstraintDefinition<Extract<Constraint, { subType: K }>>
+  [K in ConstraintSubType]: ConstraintDefinition<Extract<Constraint, { subType: K }>>;
 };
 
 export const constraintDefinitions: ConstraintDefinitions = {
-    equals: equalsConstraint,
-    langEquals: langEqualsConstraint,
-    langMatches: langMatchesConstraint,
+  equals: equalsConstraint,
+  langEquals: langEqualsConstraint,
+  langMatches: langMatchesConstraint,
 };
 
 /** Constraint kinds in the order they are offered to the user. */
-export const constraintSubTypes: readonly ConstraintSubType[] = ["equals", "langEquals", "langMatches"];
+export const constraintSubTypes: readonly ConstraintSubType[] = [
+  "equals",
+  "langEquals",
+  "langMatches",
+];
 
 /**
  * Definition of the constraint's kind.
@@ -38,5 +42,5 @@ export const constraintSubTypes: readonly ConstraintSubType[] = ["equals", "lang
  * only ever called with the constraint whose `subType` it was looked up by.
  */
 export function definitionOf<C extends Constraint>(constraint: C): ConstraintDefinition<C> {
-    return constraintDefinitions[constraint.subType] as unknown as ConstraintDefinition<C>;
+  return constraintDefinitions[constraint.subType] as unknown as ConstraintDefinition<C>;
 }

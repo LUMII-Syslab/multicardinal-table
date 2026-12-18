@@ -15,7 +15,7 @@ export const OxigraphQueryStoreProvider: QueryStoreProvider = {
 
         // NOTE: Maybe validate after parsing?
         return JSON.parse(res);
-      }
+      },
     };
   },
-}
+};

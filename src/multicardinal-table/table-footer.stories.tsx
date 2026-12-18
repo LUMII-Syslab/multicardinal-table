@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
-import { TableFooter } from './TableFooter';
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, within } from "storybook/test";
+import { TableFooter } from "./TableFooter";
 
 const meta = {
   title: "multicardinal-table/TableFooter",

@@ -7,7 +7,7 @@ const iriSchemeRe = /^[a-z][a-z0-9+.-]*:/i;
 
 /** A literal is written as an IRI when it looks like an absolute IRI, otherwise as a string literal. */
 function literalKindOf(arg: ConstraintArg): LiteralTermKind {
-    return arg.kind === "literal" && iriSchemeRe.test(arg.value) ? "iri" : "string";
+  return arg.kind === "literal" && iriSchemeRe.test(arg.value) ? "iri" : "string";
 }
 
 /**
@@ -22,15 +22,20 @@ function literalKindOf(arg: ConstraintArg): LiteralTermKind {
  * the expression is false instead.
  */
 export function equalsExpression(
-    constraint: EqualsConstraint,
-    { term }: ConstraintQueryContext,
+  constraint: EqualsConstraint,
+  { term }: ConstraintQueryContext,
 ): string | null {
-    const target = term(constraint.target, literalKindOf(constraint.target));
-    const value = term(constraint.value, literalKindOf(constraint.value));
-    if (target === null || value === null) return null;
+  const target = term(constraint.target, literalKindOf(constraint.target));
+  const value = term(constraint.value, literalKindOf(constraint.value));
+  if (target === null || value === null) return null;
 
-    const guards = ([[constraint.target, target], [constraint.value, value]] as [ConstraintArg, string][])
-        .filter(([arg]) => arg.kind === "property")
-        .map(([, it]) => `BOUND(${it})`);
-    return [...new Set(guards), `${target} = ${value}`].join(" && ");
+  const guards = (
+    [
+      [constraint.target, target],
+      [constraint.value, value],
+    ] as [ConstraintArg, string][]
+  )
+    .filter(([arg]) => arg.kind === "property")
+    .map(([, it]) => `BOUND(${it})`);
+  return [...new Set(guards), `${target} = ${value}`].join(" && ");
 }

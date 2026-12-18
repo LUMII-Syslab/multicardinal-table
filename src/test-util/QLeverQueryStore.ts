@@ -2,7 +2,7 @@ import type { QueryStoreProvider } from "./QueryStore";
 import { GenericContainer } from "testcontainers";
 
 const qleverContainerName = "adfreiburg/qlever";
-const configJsonFile = "store.settings.json"
+const configJsonFile = "store.settings.json";
 const storeName = "store";
 const storePort = 7019;
 const ttlFile = "store.ttl";
@@ -37,11 +37,11 @@ export const QLeverQueryStoreProvider: QueryStoreProvider = {
         const req = new Request(url, {
           method: "POST",
           headers: {
-            "Accept": "application/sparql-results+json",
+            Accept: "application/sparql-results+json",
           },
           body: new URLSearchParams({
             query,
-          })
+          }),
         });
 
         // TODO: validate?

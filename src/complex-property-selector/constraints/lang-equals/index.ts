@@ -8,15 +8,15 @@ import { LANG_EQUALS_LABEL, LANG_EQUALS_OPERATOR, type LangEqualsConstraint } fr
 export type { LangEqualsConstraint } from "./types";
 
 export const langEqualsConstraint: ConstraintDefinition<LangEqualsConstraint> = {
-    subType: "langEquals",
+  subType: "langEquals",
+  label: LANG_EQUALS_LABEL,
+  description: "Language tag of the target item equals the expected language.",
+  create: ({ id, selection }) => ({ subType: "langEquals", id, ...defaultBinaryArgs(selection) }),
+  ...binaryConstraintText<LangEqualsConstraint>({
     label: LANG_EQUALS_LABEL,
-    description: "Language tag of the target item equals the expected language.",
-    create: ({ id, selection }) => ({ subType: "langEquals", id, ...defaultBinaryArgs(selection) }),
-    ...binaryConstraintText<LangEqualsConstraint>({
-        label: LANG_EQUALS_LABEL,
-        operator: LANG_EQUALS_OPERATOR,
-    }),
-    expression: langEqualsExpression,
-    MainView,
-    EditView,
+    operator: LANG_EQUALS_OPERATOR,
+  }),
+  expression: langEqualsExpression,
+  MainView,
+  EditView,
 };

@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 export interface ContextData {
-    container?: HTMLElement,
+  container?: HTMLElement;
 }
 
 export const PortalContext = createContext<ContextData>({});

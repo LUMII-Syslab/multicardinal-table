@@ -26,11 +26,11 @@ export const JenaQueryStoreProvider: QueryStoreProvider = {
         const req = new Request(url, {
           method: "POST",
           headers: {
-            "Accept": "application/sparql-results+json",
+            Accept: "application/sparql-results+json",
           },
           body: new URLSearchParams({
             query,
-          })
+          }),
         });
 
         const rawRes = await fetch(req);

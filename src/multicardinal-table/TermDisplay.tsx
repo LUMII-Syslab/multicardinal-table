@@ -9,18 +9,18 @@ function withSlashBreaks(value: string) {
   return parts.map((part, i) => (
     <Fragment key={i}>
       {part}
-      {i < parts.length - 1 && (<>/<wbr /></>)}
+      {i < parts.length - 1 && (
+        <>
+          /<wbr />
+        </>
+      )}
     </Fragment>
   ));
 }
 
 // NOTE: Text wraps at normal break points (spaces, slashes). A single word too wide for the cell is never
 // split by character, it is cut off with an ellipsis instead.
-export function TermDisplay({
-  term,
-}: {
-  term: RdfTerm,
-}): React.ReactNode {
+export function TermDisplay({ term }: { term: RdfTerm }): React.ReactNode {
   if (term.type === "uri") {
     return (
       <p className="overflow-hidden text-ellipsis">
@@ -34,7 +34,7 @@ export function TermDisplay({
     return (
       <p className="overflow-hidden text-ellipsis">
         {withSlashBreaks(term.value)}
-        {term["xml:lang"] && (<span className="text-gray-400">@{term["xml:lang"]}</span>)}
+        {term["xml:lang"] && <span className="text-gray-400">@{term["xml:lang"]}</span>}
       </p>
     );
   }
@@ -49,11 +49,7 @@ export function TermDisplay({
   }
 }
 
-export function PseudoKeyDisplay({
-  pseudoKey,
-}: {
-  pseudoKey: PseudoKey,
-}): React.ReactNode {
+export function PseudoKeyDisplay({ pseudoKey }: { pseudoKey: PseudoKey }): React.ReactNode {
   if (pseudoKey.kind === "bnode") {
     return (
       <p className="overflow-hidden text-ellipsis text-gray-400" title="Any blank node">
@@ -71,11 +67,7 @@ export function PseudoKeyDisplay({
 }
 
 /** Shows a key value. A null key value (unknown, not constrained) is shown as an empty cell. */
-export function KeyDisplay({
-  value,
-}: {
-  value: KeyValue,
-}): React.ReactNode {
+export function KeyDisplay({ value }: { value: KeyValue }): React.ReactNode {
   if (value === null) return <div></div>;
   if (isPseudoKey(value)) return <PseudoKeyDisplay pseudoKey={value} />;
   return <TermDisplay term={value} />;

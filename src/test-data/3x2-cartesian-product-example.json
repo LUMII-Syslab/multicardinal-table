@@ -1,13 +1,7 @@
 {
   "head": {
     "link": [],
-    "vars": [
-      "id",
-      "label",
-      "motivation",
-      "year",
-      "share"
-    ]
+    "vars": ["id", "label", "motivation", "year", "share"]
   },
   "results": {
     "distinct": false,
