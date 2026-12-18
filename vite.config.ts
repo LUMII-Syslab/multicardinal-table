@@ -2,16 +2,13 @@ import path from "path";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import dts from "vite-plugin-dts";
-import { peerDependencies, name as packageName } from "./package.json";
+import tailwindPostcss from "@tailwindcss/postcss";
+import packageJson from "./package.json" with { type: "json" };
 import { fileURLToPath } from "node:url";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "vite-plus/test/browser-playwright";
 const dirname =
   typeof __dirname !== "undefined" ? __dirname : path.dirname(fileURLToPath(import.meta.url));
-
-const libMode = true;
-const devMode = true;
 
 export default defineConfig({
   staged: {
@@ -1346,39 +1343,29 @@ export default defineConfig({
   },
   // NOTE: Using relative path so that assets can be found no matter the absolute path
   base: "./",
-  plugins: lazyPlugins(() => [
-    react(),
-    tailwindcss(),
-    libMode &&
-      dts({
-        tsconfigPath: "./tsconfig.app.json",
-        bundleTypes: true,
-        // NOTE: vite-plugin-dts v5 copies `declare module` blocks from included .d.ts files into the
-        // bundle; keep tests and their Vitest matcher augmentation out of the published types.
-        exclude: ["node_modules/**", "vitest-override.d.ts", "src/**/*.test.{ts,tsx}"],
-      }),
-  ]),
+  plugins: lazyPlugins(() => [react(), tailwindcss()]),
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(dirname, "./src"),
     },
   },
-  ...(libMode
-    ? {
-        build: {
-          lib: {
-            entry: path.resolve(__dirname, "./src/lib_index.ts"),
-            name: packageName,
-            fileName: packageName,
-          },
-          rollupOptions: {
-            external: Object.keys(peerDependencies),
-          },
-          // NOTE: If dev mode enabled, don't minify, otherwise keep the default setting
-          minify: devMode ? false : "esbuild",
-        },
-      }
-    : {}),
+  pack: {
+    entry: { [packageJson.name]: "./src/lib_index.ts" },
+    platform: "browser",
+    format: "esm",
+    tsconfig: "./tsconfig.app.json",
+    dts: true,
+    css: {
+      fileName: `${packageJson.name}.css`,
+      // NOTE: @tailwindcss/vite needs a full Vite server, so Tailwind runs through PostCSS here
+      transformer: "postcss",
+      postcss: { plugins: [tailwindPostcss()] },
+    },
+    // NOTE: Keep the output readable for consumers debugging into the library
+    minify: false,
+    // NOTE: Radix/shadcn components carry "use client"; irrelevant for this client-side bundle
+    suppressWarnings: /module level directive "use client"/,
+  },
   test: {
     projects: [
       {
