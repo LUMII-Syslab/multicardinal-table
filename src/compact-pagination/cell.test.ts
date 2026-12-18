@@ -1,14 +1,14 @@
-import { describe, expect, test } from 'vitest';
-import { cellsToMulticardinalTable, type MCTCell } from './cell';
-import type { RdfTerm } from '@/sparql_queries';
-import type { MulticardinalTableData } from '@/multi-cardinal-table-util';
+import { describe, expect, test } from "vite-plus/test";
+import { cellsToMulticardinalTable, type MCTCell } from "./cell";
+import type { RdfTerm } from "@/sparql_queries";
+import type { MulticardinalTableData } from "@/multi-cardinal-table-util";
 
 type CellKey = MCTCell["key"];
 
 const iri = (value: string): RdfTerm => ({ type: "uri", value });
 const literal = (value: string): RdfTerm => ({ type: "literal", value });
 
-describe('cellsToMulticardinalTable', () => {
+describe("cellsToMulticardinalTable", () => {
   // NOTE: idVals is not equal to idVals.sorted() to ensure that order is actually determined by
   // these keys, not by string sort order.
   const idVals = [
@@ -18,12 +18,42 @@ describe('cellsToMulticardinalTable', () => {
   ] satisfies CellKey[];
 
   const cells: MCTCell[] = [
-    { column: "name", key: { item: iri("http://example.com/a") }, limit: 10, values: [literal("Alice")] },
-    { column: "age", key: { item: iri("http://example.com/a") }, limit: 10, values: [literal("30")] },
-    { column: "name", key: { item: iri("http://example.com/b") }, limit: 10, values: [literal("Bob")] },
-    { column: "age", key: { item: iri("http://example.com/b") }, limit: 10, values: [literal("41")] },
-    { column: "name", key: { item: iri("http://example.com/c") }, limit: 10, values: [literal("Carol")] },
-    { column: "age", key: { item: iri("http://example.com/c") }, limit: 10, values: [literal("55")] },
+    {
+      column: "name",
+      key: { item: iri("http://example.com/a") },
+      limit: 10,
+      values: [literal("Alice")],
+    },
+    {
+      column: "age",
+      key: { item: iri("http://example.com/a") },
+      limit: 10,
+      values: [literal("30")],
+    },
+    {
+      column: "name",
+      key: { item: iri("http://example.com/b") },
+      limit: 10,
+      values: [literal("Bob")],
+    },
+    {
+      column: "age",
+      key: { item: iri("http://example.com/b") },
+      limit: 10,
+      values: [literal("41")],
+    },
+    {
+      column: "name",
+      key: { item: iri("http://example.com/c") },
+      limit: 10,
+      values: [literal("Carol")],
+    },
+    {
+      column: "age",
+      key: { item: iri("http://example.com/c") },
+      limit: 10,
+      values: [literal("55")],
+    },
   ];
 
   const initialResult = cellsToMulticardinalTable(cells, idVals);

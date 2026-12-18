@@ -1,4 +1,4 @@
-import { expect, test, describe } from "vitest";
+import { expect, test, describe } from "vite-plus/test";
 import {
   formatPaginatedQuery,
   formatPaginatedCounterQuery,
@@ -7,21 +7,20 @@ import {
 import type { SparqlTableResult, RdfTerm } from "./sparql_queries";
 
 function expectPrefixesToNotBeNested(query: string) {
-    const lines = query.split("\n");
+  const lines = query.split("\n");
 
-    const lineIsPrefixStmt = (line: string) => !!line.match(/\s*PREFIX/);
-    const lineIsBlank = (line: string) => !!line.match(/^\s*$/);
+  const lineIsPrefixStmt = (line: string) => !!line.match(/\s*PREFIX/);
+  const lineIsBlank = (line: string) => !!line.match(/^\s*$/);
 
-    const maxPrefixIndex = ([...lines.entries()])
-        .filter(([_, l]) => lineIsPrefixStmt(l))
-        .map(([i]) => i)
-        .reduce((a, b) => Math.max(a, b));
+  const maxPrefixIndex = [...lines.entries()]
+    .filter(([, l]) => lineIsPrefixStmt(l))
+    .map(([i]) => i)
+    .reduce((a, b) => Math.max(a, b));
 
-    expect(lines.slice(0, maxPrefixIndex + 1))
-        .toSatisfyAll((line) => lineIsPrefixStmt(line) || lineIsBlank(line));
+  expect(lines.slice(0, maxPrefixIndex + 1)).toSatisfyAll(
+    (line) => lineIsPrefixStmt(line) || lineIsBlank(line),
+  );
 }
-
-
 
 const propNameVar = "__propName";
 const propValVar = "__propVal";
@@ -143,7 +142,6 @@ SELECT DISTINCT * WHERE{
   });
 });
 
-
 describe("formatPaginatedCounterQuery", () => {
   test("basic limited query", () => {
     const globalRowCountVar = "__another_global_count";
@@ -188,7 +186,7 @@ SELECT DISTINCT * WHERE{
         OPTIONAL{?Catalog dct:title ?title .  }
         OPTIONAL{?Catalog dct:description ?description .  }
 } LIMIT 20`;
-    expect(queryToWrap).toBeValidSparqlQuery;
+    expect(queryToWrap).toBeValidSparqlQuery();
 
     const q = formatPaginatedCounterQuery({
       propNameVar,
@@ -215,7 +213,7 @@ describe("tableToMulticardinalTable", () => {
       color: v(b),
       [propNameVar]: v(c),
       [propValVar]: v(d),
-    })
+    });
 
     const resultingTable: SparqlTableResult = {
       head: { vars: [propNameVar, propValVar, "productType", "color"] },

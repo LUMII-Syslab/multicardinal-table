@@ -1,4 +1,4 @@
-import { expect, test, describe } from "vitest";
+import { expect, test, describe } from "vite-plus/test";
 import type { QueryStoreProvider } from "./test-util/QueryStore";
 import {
   formatPaginatedQuery as rawFormatPaginatedQuery,
@@ -55,14 +55,10 @@ function makeRowSorter(keys: string[]) {
     return text(v0).localeCompare(text(v1));
   }
 
-  function compareRecursive(
-    a: Row,
-    b: Row,
-    [currentKey, ...restKeys]: string[],
-  ): number {
+  function compareRecursive(a: Row, b: Row, [currentKey, ...restKeys]: string[]): number {
     if (currentKey === undefined) return 0;
     const res = singleCompare(a, b, currentKey);
-    return (res === 0) ? compareRecursive(a, b, restKeys) : res;
+    return res === 0 ? compareRecursive(a, b, restKeys) : res;
   }
 
   return (a: Row, b: Row) => compareRecursive(a, b, keys);
@@ -73,24 +69,31 @@ function expectEquivalentRows({
   expectedRows,
   idCols,
 }: {
-  actualRows: Row[],
-  expectedRows: Row[],
-  idCols: string[],
+  actualRows: Row[];
+  expectedRows: Row[];
+  idCols: string[];
 }) {
   // NOTE: Make a normalized representation so that `.toEqual` actually works and it's easier
   // to catch issues.
   function normalizeRow(row: Row) {
     return {
       idValues: Object.fromEntries(
-        Object.entries(row.idValues)
-          .map(([k, v]) => [k, v && !isPseudoKey(v) ? normalizeDatatype(v) : v] as const)
+        Object.entries(row.idValues).map(
+          ([k, v]) => [k, v && !isPseudoKey(v) ? normalizeDatatype(v) : v] as const,
+        ),
       ),
       restValues: Object.fromEntries(
         Object.entries(row.restValues)
-          .map(([k, v]) => [k, v.toSorted((a, b) => (a?.value || "").localeCompare(b?.value || ""))] as const satisfies unknown[])
-          .map(([k, v]) => [k, v.map(normalizeDatatype)] as const)
+          .map(
+            ([k, v]) =>
+              [
+                k,
+                v.toSorted((a, b) => (a?.value || "").localeCompare(b?.value || "")),
+              ] as const satisfies unknown[],
+          )
+          .map(([k, v]) => [k, v.map(normalizeDatatype)] as const),
       ),
-    }
+    };
   }
 
   const sorter = makeRowSorter(idCols);
@@ -106,8 +109,8 @@ function expectTableCountToMatchCountPayload({
   resultingTable,
   expectedCountPayload,
 }: {
-  resultingTable: SparqlTableResult,
-  expectedCountPayload: { globalCount: number, groupedCount: number },
+  resultingTable: SparqlTableResult;
+  expectedCountPayload: { globalCount: number; groupedCount: number };
 }) {
   expect(resultingTable.results.bindings.length).toEqual(expectedCountPayload.globalCount);
 }
@@ -121,10 +124,10 @@ function testIntegration({
   formatPaginatedQuery,
   formatPaginatedCounterQuery,
 }: {
-  name: string,
-  queryStoreProvider: QueryStoreProvider,
-  formatPaginatedQuery: typeof rawFormatPaginatedQuery,
-  formatPaginatedCounterQuery: typeof rawFormatPaginatedCounterQuery,
+  name: string;
+  queryStoreProvider: QueryStoreProvider;
+  formatPaginatedQuery: typeof rawFormatPaginatedQuery;
+  formatPaginatedCounterQuery: typeof rawFormatPaginatedCounterQuery;
 }) {
   describe(name, async () => {
     describe("basic test", async () => {
@@ -207,15 +210,24 @@ function testIntegration({
 
         const expectedRows: Row[] = [
           {
-            idValues: { productType: uri("https://example.com/vocabulary/Phone"), color: lit("black") },
+            idValues: {
+              productType: uri("https://example.com/vocabulary/Phone"),
+              color: lit("black"),
+            },
             restValues: { price: [lit("899"), lit("999")], buildType: [lit("refurbished")] },
           },
           {
-            idValues: { productType: uri("https://example.com/vocabulary/Watch"), color: lit("black") },
+            idValues: {
+              productType: uri("https://example.com/vocabulary/Watch"),
+              color: lit("black"),
+            },
             restValues: { price: [lit("7999")], buildType: [lit("new")] },
           },
           {
-            idValues: { productType: uri("https://example.com/vocabulary/Watch"), color: lit("blue") },
+            idValues: {
+              productType: uri("https://example.com/vocabulary/Watch"),
+              color: lit("blue"),
+            },
             restValues: { price: [lit("4999"), lit("9999")], buildType: [lit("new")] },
           },
         ];
@@ -321,7 +333,7 @@ function testIntegration({
 <sn14> skos:prefLabel "Sveagotiska nationen 1798–"@sv .
 <sn14> skos:prefLabel "Ruotsalainen (yhd.) osakunta vuodesta 1798"@fi .
 <sn3> skos:prefLabel "Sydösterbottniska avdelningen"@sv .
-<sn3> skos:prefLabel "Eteläpohjalainen osakunta"@fi .`
+<sn3> skos:prefLabel "Eteläpohjalainen osakunta"@fi .`;
 
       const queryToWrap = `PREFIX y: <http://ldf.fi/schema/yoma/>
 PREFIX schema: <http://schema.org/>
@@ -330,7 +342,7 @@ PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 SELECT * WHERE{
   OPTIONAL{?StudentNation skos:prefLabel ?prefLabel .  }
   OPTIONAL{?StudentNation y:comment ?comment .  }
-} ORDER BY ?comment ?StudentNation ?prefLabel`
+} ORDER BY ?comment ?StudentNation ?prefLabel`;
       const store = await queryStoreProvider.storeFromTtl({ ttl });
       const idCols = ["comment"];
 
@@ -363,80 +375,79 @@ SELECT * WHERE{
             idValues: { comment: null },
             restValues: {
               StudentNation: [
-                lit('http://ldf.fi/yoma/nations/sn1'),
-                lit('http://ldf.fi/yoma/nations/sn11'),
-                lit('http://ldf.fi/yoma/nations/sn12'),
-                lit('http://ldf.fi/yoma/nations/sn13'),
-                lit('http://ldf.fi/yoma/nations/sn14'),
-                lit('http://ldf.fi/yoma/nations/sn15'),
-                lit('http://ldf.fi/yoma/nations/sn16'),
-                lit('http://ldf.fi/yoma/nations/sn17'),
-                lit('http://ldf.fi/yoma/nations/sn19'),
-                lit('http://ldf.fi/yoma/nations/sn2'),
-                lit('http://ldf.fi/yoma/nations/sn20'),
-                lit('http://ldf.fi/yoma/nations/sn21'),
-                lit('http://ldf.fi/yoma/nations/sn3'),
-                lit('http://ldf.fi/yoma/nations/sn5'),
-                lit('http://ldf.fi/yoma/nations/sn6'),
-                lit('http://ldf.fi/yoma/nations/sn7'),
+                lit("http://ldf.fi/yoma/nations/sn1"),
+                lit("http://ldf.fi/yoma/nations/sn11"),
+                lit("http://ldf.fi/yoma/nations/sn12"),
+                lit("http://ldf.fi/yoma/nations/sn13"),
+                lit("http://ldf.fi/yoma/nations/sn14"),
+                lit("http://ldf.fi/yoma/nations/sn15"),
+                lit("http://ldf.fi/yoma/nations/sn16"),
+                lit("http://ldf.fi/yoma/nations/sn17"),
+                lit("http://ldf.fi/yoma/nations/sn19"),
+                lit("http://ldf.fi/yoma/nations/sn2"),
+                lit("http://ldf.fi/yoma/nations/sn20"),
+                lit("http://ldf.fi/yoma/nations/sn21"),
+                lit("http://ldf.fi/yoma/nations/sn3"),
+                lit("http://ldf.fi/yoma/nations/sn5"),
+                lit("http://ldf.fi/yoma/nations/sn6"),
+                lit("http://ldf.fi/yoma/nations/sn7"),
               ],
               prefLabel: [
-                lit('Austraalinen osakunta'),
-                lit('Boreaalinen osakunta'),
-                lit('Borealiska nationen'),
-                lit('Eteläpohjalainen osakunta'),
-                lit('Hämäläinen osakunta'),
-                lit('Itägötanmaalainen osakunta'),
-                lit('Länsisuomalainen osakunta'),
-                lit('Nordösterbottniska avdelningen'),
-                lit('Nylands nation'),
-                lit('Pohjalainen osakunta'),
-                lit('Pohjoispohjalainen osakunta'),
-                lit('Ruotsalainen (yhd.) osakunta vuodesta 1798'),
-                lit('Ruotsalainen osakunta'),
-                lit('Satakunda nation'),
-                lit('Satakuntalainen osakunta'),
-                lit('Savokarelska avdelningen 1833–52'),
-                lit('Savokarjalainen osakunta 1833–52'),
-                lit('Smålandilainen osakunta'),
-                lit('Smålands nation'),
-                lit('Sveagotiska nationen'),
-                lit('Sveagotiska nationen 1798–'),
-                lit('Sydösterbottniska avdelningen'),
-                lit('Tavastehus nation'),
-                lit('Turkulainen osakunta'),
-                lit('Uusmaalainen osakunta'),
-                lit('Viborgska nationen'),
-                lit('Viipurilainen osakunta'),
-                lit('Västfinska nationen'),
-                lit('Åbo nation'),
-                lit('Österbottniska nationen')
-              ]
-              ,
+                lit("Austraalinen osakunta"),
+                lit("Boreaalinen osakunta"),
+                lit("Borealiska nationen"),
+                lit("Eteläpohjalainen osakunta"),
+                lit("Hämäläinen osakunta"),
+                lit("Itägötanmaalainen osakunta"),
+                lit("Länsisuomalainen osakunta"),
+                lit("Nordösterbottniska avdelningen"),
+                lit("Nylands nation"),
+                lit("Pohjalainen osakunta"),
+                lit("Pohjoispohjalainen osakunta"),
+                lit("Ruotsalainen (yhd.) osakunta vuodesta 1798"),
+                lit("Ruotsalainen osakunta"),
+                lit("Satakunda nation"),
+                lit("Satakuntalainen osakunta"),
+                lit("Savokarelska avdelningen 1833–52"),
+                lit("Savokarjalainen osakunta 1833–52"),
+                lit("Smålandilainen osakunta"),
+                lit("Smålands nation"),
+                lit("Sveagotiska nationen"),
+                lit("Sveagotiska nationen 1798–"),
+                lit("Sydösterbottniska avdelningen"),
+                lit("Tavastehus nation"),
+                lit("Turkulainen osakunta"),
+                lit("Uusmaalainen osakunta"),
+                lit("Viborgska nationen"),
+                lit("Viipurilainen osakunta"),
+                lit("Västfinska nationen"),
+                lit("Åbo nation"),
+                lit("Österbottniska nationen"),
+              ],
             },
           },
           {
             idValues: { comment: lit("Aineistossa mainittu ruotsalainen osakunta") },
             restValues: {
               StudentNation: [
-                lit('http://ldf.fi/yoma/nations/sn23'),
-                lit('http://ldf.fi/yoma/nations/sn24'),
-                lit('http://ldf.fi/yoma/nations/sn25'),
-                lit('http://ldf.fi/yoma/nations/sn26'),
-                lit('http://ldf.fi/yoma/nations/sn27'),
-                lit('http://ldf.fi/yoma/nations/sn28'),
-                lit('http://ldf.fi/yoma/nations/sn29'),
-                lit('http://ldf.fi/yoma/nations/sn30'),
+                lit("http://ldf.fi/yoma/nations/sn23"),
+                lit("http://ldf.fi/yoma/nations/sn24"),
+                lit("http://ldf.fi/yoma/nations/sn25"),
+                lit("http://ldf.fi/yoma/nations/sn26"),
+                lit("http://ldf.fi/yoma/nations/sn27"),
+                lit("http://ldf.fi/yoma/nations/sn28"),
+                lit("http://ldf.fi/yoma/nations/sn29"),
+                lit("http://ldf.fi/yoma/nations/sn30"),
               ],
               prefLabel: [
-                lit('Lundin Itägötanmaalainen osakunta'),
-                lit('Lundin Smålandilainen osakunta'),
-                lit('Uppsalan Länsigötanmaalainen osakunta'),
-                lit('Uppsalan Pohjalainen osakunta'),
-                lit('Uppsalan Smålandilainen osakunta'),
-                lit('Uppsalan Suomalainen osakunta'),
-                lit('Uppsalan Västmanland-Dala osakunta'),
-                lit('Uppsalan Västmanlantilainen osakunta')
+                lit("Lundin Itägötanmaalainen osakunta"),
+                lit("Lundin Smålandilainen osakunta"),
+                lit("Uppsalan Länsigötanmaalainen osakunta"),
+                lit("Uppsalan Pohjalainen osakunta"),
+                lit("Uppsalan Smålandilainen osakunta"),
+                lit("Uppsalan Suomalainen osakunta"),
+                lit("Uppsalan Västmanland-Dala osakunta"),
+                lit("Uppsalan Västmanlantilainen osakunta"),
               ],
             },
           },
@@ -518,7 +529,7 @@ SELECT * WHERE{
     <tx7>
     :TransactionRegion "Asia";
     :Amount 100 .
-`
+`;
 
       const queryToWrap = `PREFIX : <http://example.com/vocabulary/>
     SELECT ?TransactionRegion (SUM(?Amount) AS ?TotalAmount) WHERE{
@@ -683,7 +694,11 @@ SELECT * WHERE{
         const expectedRows: Row[] = [
           row(lit(2000), lit("A"), [uri(prefixed("a2"))], [lit(8)]),
           row(lit(1000), lit("A"), [uri(prefixed("a0"))], [lit(0)]),
-          row(lit(1000), lit("B"), ["bA", "b2", "bZ"].map(prefixed).map(uri), [lit(-1), lit(7), lit(100)]),
+          row(lit(1000), lit("B"), ["bA", "b2", "bZ"].map(prefixed).map(uri), [
+            lit(-1),
+            lit(7),
+            lit(100),
+          ]),
           row(lit(1000), lit("C"), [uri(prefixed("c2"))], [lit(6)]),
           row(lit(300), lit("A"), [uri(prefixed("a1"))], [lit(4)]),
         ];
@@ -727,7 +742,7 @@ SELECT * WHERE{
 
 const optimizer = (query: string): string => {
   return optimize(query);
-}
+};
 
 const optimizedQuery: typeof rawFormatPaginatedQuery = (args) => {
   const unoptimizedQuery = rawFormatPaginatedQuery(args);
@@ -737,19 +752,18 @@ const optimizedQuery: typeof rawFormatPaginatedQuery = (args) => {
 const optimizedCounter: typeof rawFormatPaginatedCounterQuery = (args) => {
   const unoptimizedQuery = rawFormatPaginatedCounterQuery(args);
   return optimizer(unoptimizedQuery);
-}
+};
 
-
-const providers: { name: string, queryStoreProvider: QueryStoreProvider }[] = [
+const providers: { name: string; queryStoreProvider: QueryStoreProvider }[] = [
   { name: "Oxigraph", queryStoreProvider: OxigraphQueryStoreProvider },
   { name: "QLever", queryStoreProvider: QLeverQueryStoreProvider },
   { name: "Jena", queryStoreProvider: JenaQueryStoreProvider },
 ];
 
 const queryFormatters: {
-  name: string,
-  formatPaginatedQuery: typeof rawFormatPaginatedQuery,
-  formatPaginatedCounterQuery: typeof rawFormatPaginatedCounterQuery,
+  name: string;
+  formatPaginatedQuery: typeof rawFormatPaginatedQuery;
+  formatPaginatedCounterQuery: typeof rawFormatPaginatedCounterQuery;
 }[] = [
   {
     name: "raw",

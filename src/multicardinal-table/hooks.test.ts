@@ -1,7 +1,7 @@
-import { describe, expect, test } from 'vitest';
-import { getRestColumns } from './hooks';
-import type { CellRequest } from '@/compact-pagination/cell';
-import type { Row } from './shared';
+import { describe, expect, test } from "vite-plus/test";
+import { getRestColumns } from "./hooks";
+import type { CellRequest } from "@/compact-pagination/cell";
+import type { Row } from "./shared";
 
 const cellRequest = (column: string): CellRequest => ({
   column,
@@ -16,11 +16,11 @@ const row = (restValues: Row["restValues"]): Row => ({
 
 const value = { type: "uri", value: "x" } as const;
 
-describe('getRestColumns', () => {
+describe("getRestColumns", () => {
   const queryToWrap = "SELECT * WHERE { ?s ?p ?o. }";
   const idVars = ["s"];
 
-  test('excludes id vars and keeps the query variable order', () => {
+  test("excludes id vars and keeps the query variable order", () => {
     const columns = getRestColumns({
       queryToWrap,
       idVars,
@@ -32,7 +32,7 @@ describe('getRestColumns', () => {
     expect(columns).toEqual(["p", "o"]);
   });
 
-  test('follows the order of an explicit select list', () => {
+  test("follows the order of an explicit select list", () => {
     const columns = getRestColumns({
       queryToWrap: "SELECT ?s ?o ?p WHERE { ?s ?p ?o. }",
       idVars,
@@ -44,7 +44,7 @@ describe('getRestColumns', () => {
     expect(columns).toEqual(["o", "p"]);
   });
 
-  test('keeps the query order when a column is loading after a limit increase', () => {
+  test("keeps the query order when a column is loading after a limit increase", () => {
     // NOTE: The increased cell is not in the settled data, so its column has no values here
     const columns = getRestColumns({
       queryToWrap,
@@ -57,7 +57,7 @@ describe('getRestColumns', () => {
     expect(columns).toEqual(["p", "o"]);
   });
 
-  test('keeps the query order when a column has errored', () => {
+  test("keeps the query order when a column has errored", () => {
     const columns = getRestColumns({
       queryToWrap,
       idVars,
@@ -69,7 +69,7 @@ describe('getRestColumns', () => {
     expect(columns).toEqual(["p", "o"]);
   });
 
-  test('hides columns without values in any shown row', () => {
+  test("hides columns without values in any shown row", () => {
     const columns = getRestColumns({
       queryToWrap,
       idVars,
@@ -81,7 +81,7 @@ describe('getRestColumns', () => {
     expect(columns).toEqual(["o"]);
   });
 
-  test('does not depend on the order of the cell requests', () => {
+  test("does not depend on the order of the cell requests", () => {
     // NOTE: Increasing a limit moves its request to the end of the request list
     const forward = getRestColumns({
       queryToWrap,

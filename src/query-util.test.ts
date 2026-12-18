@@ -1,4 +1,4 @@
-import { expect, test, describe } from 'vitest'
+import { expect, test, describe } from "vite-plus/test";
 import {
   rewriteQueryWithPrefixes,
   findVars,
@@ -7,10 +7,10 @@ import {
   dropUselessOptionals,
   flattenUselessSubqueries,
   optimize,
-} from './query-util';
-import { Parser } from '@traqula/parser-sparql-1-1';
-import { AstTransformer} from '@traqula/rules-sparql-1-1';
-import { Generator } from '@traqula/generator-sparql-1-1';
+} from "./query-util";
+import { Parser } from "@traqula/parser-sparql-1-1";
+import { AstTransformer } from "@traqula/rules-sparql-1-1";
+import { Generator } from "@traqula/generator-sparql-1-1";
 
 // NOTE: Root of the query also is included in the count
 function countQueries(q: string) {
@@ -25,7 +25,7 @@ function countQueries(q: string) {
       visitor(it) {
         if (it.subType === "select") count++;
       },
-    }
+    },
   });
 
   return count;
@@ -93,7 +93,7 @@ describe("rewriteQueryWithPrefixes", () => {
       "PREFIX dbp: <http://dbpedia.org/property/>",
       "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>",
       "PREFIX dbo: <http://dbpedia.org/ontology/>",
-    ]
+    ];
     // NOTE: match prefix definitions
     prefixDefs.forEach((it) => expect(prefixArea).toMatch(it));
   });
@@ -113,9 +113,10 @@ SELECT DISTINCT * WHERE{
   OPTIONAL{?Award :categoryOrder ?categoryOrder .  }
 }`;
 
-    const newQuery = rewriteQueryWithPrefixes({ query, prefixInfo: [
-      { prefix: "", uri: "http://data.nobelprize.org/terms/" }
-    ] });
+    const newQuery = rewriteQueryWithPrefixes({
+      query,
+      prefixInfo: [{ prefix: "", uri: "http://data.nobelprize.org/terms/" }],
+    });
 
     const prefixBoundary = newQuery.indexOf("SELECT");
     if (prefixBoundary === -1) throw "Could not find SELECT!";
@@ -130,7 +131,7 @@ SELECT DISTINCT * WHERE{
 
     // NOTE: prefix should not be redefined if it already exists
     expect(matches).toHaveLength(1);
-  })
+  });
 });
 
 describe("findVars", () => {
@@ -273,7 +274,6 @@ describe("dropUselessOptionals", () => {
 
     const newQuery = dropUselessOptionals(query);
 
-
     function withAnySpace(expected: string) {
       const src = expected
         // NOTE: escape some regex symbols
@@ -288,7 +288,9 @@ describe("dropUselessOptionals", () => {
 
     expect(newQuery).toMatch(withAnySpace("?this rdf:type :Publication ."));
     expect(newQuery).toMatch(withAnySpace("OPTIONAL { ?this :createdBy ?createdBy . }"));
-    expect(newQuery).toMatch(withAnySpace("OPTIONAL { ?createdBy rdfs:label ?createdBy__label . }"));
+    expect(newQuery).toMatch(
+      withAnySpace("OPTIONAL { ?createdBy rdfs:label ?createdBy__label . }"),
+    );
 
     const blacklist = `
         OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
@@ -528,7 +530,6 @@ ORDER BY ASC ( ?productType ) ASC ( ?color ) ASC ( ?buildType ) ASC ( ?price )
 });
 
 describe("optimize", () => {
-
   test("DBLP query example", () => {
     const initialQuery = `PREFIX : <https://dblp.org/rdf/schema#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>

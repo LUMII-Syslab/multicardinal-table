@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { QueryClient } from "@tanstack/react-query";
 import { fetchedKeys, keyPageQueryOptions } from "@/multicardinal-table/hooks";
 import type { QueryStore, QueryStoreProvider } from "@/test-util/QueryStore";
@@ -92,7 +92,7 @@ SELECT ?s ?k ?v WHERE {
   OPTIONAL { ?s ex:k ?k . }
 } ${orderBy}`;
 
-function testPseudoKeys({ name, provider }: { name: string, provider: QueryStoreProvider }) {
+function testPseudoKeys({ name, provider }: { name: string; provider: QueryStoreProvider }) {
   describe(name, { timeout: 60_000 }, () => {
     let store: QueryStore;
 
@@ -116,9 +116,15 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
       return { stats, runQuery };
     }
 
-    const fmtKey = (idVars: string[]) => (key: Key) => idVars.map((it) => fmtKeyValue(key[it])).join(" ");
+    const fmtKey = (idVars: string[]) => (key: Key) =>
+      idVars.map((it) => fmtKeyValue(key[it])).join(" ");
 
-    async function fetchPage(queryToWrap: string, idVars: string[], excludedKeys: Key[], groupLimit: number) {
+    async function fetchPage(
+      queryToWrap: string,
+      idVars: string[],
+      excludedKeys: Key[],
+      groupLimit: number,
+    ) {
       const { runQuery } = trackedRunner();
       return await fetchKeys({ queryToWrap, idVars, excludedKeys, groupLimit, runQuery });
     }
@@ -141,20 +147,29 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
     }
 
     /** Fetches every page through the key page cache, in the order of `pageIndexes`. */
-    async function fetchCachedPages(queryToWrap: string, idVars: string[], pageSize: number, pageIndexes: number[]) {
+    async function fetchCachedPages(
+      queryToWrap: string,
+      idVars: string[],
+      pageSize: number,
+      pageIndexes: number[],
+    ) {
       const queryClient = new QueryClient();
       const { stats, runQuery } = trackedRunner();
       const pages = new Map<number, string[]>();
       for (const pageIndex of pageIndexes) {
-        const page = await queryClient.fetchQuery(keyPageQueryOptions({
-          queryClient,
-          queryCallback: ({ query }) => runQuery(query),
-          queryToWrap,
-          idVars,
-          pageSize,
-          pageIndex,
-        }));
-        expect(fetchedKeys(page, pageSize)).toHaveLength(page.previousKeys.length + Math.min(page.keys.length, pageSize));
+        const page = await queryClient.fetchQuery(
+          keyPageQueryOptions({
+            queryClient,
+            queryCallback: ({ query }) => runQuery(query),
+            queryToWrap,
+            idVars,
+            pageSize,
+            pageIndex,
+          }),
+        );
+        expect(fetchedKeys(page, pageSize)).toHaveLength(
+          page.previousKeys.length + Math.min(page.keys.length, pageSize),
+        );
         pages.set(pageIndex, page.keys.slice(0, pageSize).map(fmtKey(idVars)));
       }
       return { stats, pages };
@@ -174,7 +189,11 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
 
     test("reverses the order of pseudo-keys when DESC", async () => {
       for (const pageSize of [1, 2, 3, 100]) {
-        const keys = await fetchAllPages(baseQuery("ORDER BY DESC(?s) DESC(?k)"), ["s", "k"], pageSize);
+        const keys = await fetchAllPages(
+          baseQuery("ORDER BY DESC(?s) DESC(?k)"),
+          ["s", "k"],
+          pageSize,
+        );
         expect(keys).toEqual(["b -", "a2 B", "a x", "B y", "B x", "B B", "B -"]);
       }
     });
@@ -187,19 +206,29 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
     });
 
     test("excluding pseudo-keys only leaves out keys with that pseudo-key combination", async () => {
-      const keys = await fetchPage(baseQuery(""), ["s", "k"], [
-        { s: blankNodePseudoKey, k: unboundPseudoKey },
-        { s: blankNodePseudoKey, k: blankNodePseudoKey },
-        { s: { type: "uri", value: `${ex}a2` }, k: blankNodePseudoKey },
-      ], 100);
+      const keys = await fetchPage(
+        baseQuery(""),
+        ["s", "k"],
+        [
+          { s: blankNodePseudoKey, k: unboundPseudoKey },
+          { s: blankNodePseudoKey, k: blankNodePseudoKey },
+          { s: { type: "uri", value: `${ex}a2` }, k: blankNodePseudoKey },
+        ],
+        100,
+      );
       expect(keys.map(fmtKey(["s", "k"])).toSorted()).toEqual(["B x", "B y", "a x", "b -"]);
     });
 
     test("excluding a key that is not in the results changes nothing", async () => {
-      const keys = await fetchPage(baseQuery(""), ["s", "k"], [
-        { s: { type: "uri", value: `${ex}a` }, k: unboundPseudoKey },
-        { s: unboundPseudoKey, k: blankNodePseudoKey },
-      ], 100);
+      const keys = await fetchPage(
+        baseQuery(""),
+        ["s", "k"],
+        [
+          { s: { type: "uri", value: `${ex}a` }, k: unboundPseudoKey },
+          { s: unboundPseudoKey, k: blankNodePseudoKey },
+        ],
+        100,
+      );
       expect(keys).toHaveLength(7);
     });
 
@@ -214,7 +243,7 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
         "B plain -",
         "c plain 1",
         "c2 plain@en 2",
-        "d say \"hi\"\n 1",
+        'd say "hi"\n 1',
         "d2 42 B",
         "d3 2020-01-01 -",
         "e - B",
@@ -235,7 +264,7 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
       expect(all.slice(5)).toEqual([
         "c plain 1",
         "c2 plain@en 2",
-        "d say \"hi\"\n 1",
+        'd say "hi"\n 1',
         "d2 42 B",
         "d3 2020-01-01 -",
         "e - B",
@@ -251,8 +280,17 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
       const idVars = ["s", "k", "j"];
       const pageSize = 3;
       // NOTE: 12 keys are 4 full pages and an empty fifth one
-      for (const pageIndexes of [[0, 1, 2, 3, 4], [3, 0, 4, 1, 2], [4, 2, 0, 1, 3]]) {
-        const { stats, pages } = await fetchCachedPages(mixedQuery(""), idVars, pageSize, pageIndexes);
+      for (const pageIndexes of [
+        [0, 1, 2, 3, 4],
+        [3, 0, 4, 1, 2],
+        [4, 2, 0, 1, 3],
+      ]) {
+        const { stats, pages } = await fetchCachedPages(
+          mixedQuery(""),
+          idVars,
+          pageSize,
+          pageIndexes,
+        );
         const keys = [0, 1, 2, 3, 4].flatMap((it) => pages.get(it) ?? []);
         expect(keys).toHaveLength(12);
         expect(new Set(keys).size).toEqual(12);
@@ -270,7 +308,9 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
         // NOTE: Page size 1 excludes every earlier key, so every pair of keys is compared
         for (const pageSize of [1, 2, 5]) {
           const keys = await fetchAllPages(queryToWrap, idVars, pageSize);
-          expect(keys.toSorted(), `${orderBy || "no ORDER BY"}, page size ${pageSize}`).toEqual(all);
+          expect(keys.toSorted(), `${orderBy || "no ORDER BY"}, page size ${pageSize}`).toEqual(
+            all,
+          );
         }
       }
     }, 300_000);
@@ -334,19 +374,24 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
         limit,
       });
 
-      const cells = await Promise.all([
-        request(blankNodePseudoKey, blankNodePseudoKey),
-        request(blankNodePseudoKey, lit("x")),
-        request({ type: "uri", value: `${ex}a2` }, blankNodePseudoKey),
-        request({ type: "uri", value: `${ex}a` }, lit("x")),
-      ].map((it) => batcher.load(it, signal)));
+      const cells = await Promise.all(
+        [
+          request(blankNodePseudoKey, blankNodePseudoKey),
+          request(blankNodePseudoKey, lit("x")),
+          request({ type: "uri", value: `${ex}a2` }, blankNodePseudoKey),
+          request({ type: "uri", value: `${ex}a` }, lit("x")),
+        ].map((it) => batcher.load(it, signal)),
+      );
 
       const values = cells.map((cell) => cell.values.map((it) => it.value).toSorted());
       // NOTE: "5" belongs to two blank nodes but is a single value of the pseudo-key cell
       expect(values).toEqual([["5", "6"], ["3"], ["1b"], ["1"]]);
 
       // NOTE: Loaded separately, since a batch has at most one request per cell
-      const limited = await batcher.load(request(blankNodePseudoKey, blankNodePseudoKey, 1), signal);
+      const limited = await batcher.load(
+        request(blankNodePseudoKey, blankNodePseudoKey, 1),
+        signal,
+      );
       expect(limited.values).toHaveLength(1);
     });
 
@@ -358,15 +403,21 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
         batchingStrategy: batchByColumn,
       });
       const signal = new AbortController().signal;
-      const request = (s: KeyValue, k: KeyValue): CellRequest => ({ column: "v", key: { s, k }, limit: 10 });
+      const request = (s: KeyValue, k: KeyValue): CellRequest => ({
+        column: "v",
+        key: { s, k },
+        limit: 10,
+      });
 
-      const cells = await Promise.all([
-        request(blankNodePseudoKey, unboundPseudoKey),
-        request({ type: "uri", value: `${ex}b` }, unboundPseudoKey),
-        // NOTE: ex:a has a bound key, so there is no unbound cell for it
-        request({ type: "uri", value: `${ex}a` }, unboundPseudoKey),
-        request(blankNodePseudoKey, blankNodePseudoKey),
-      ].map((it) => batcher.load(it, signal)));
+      const cells = await Promise.all(
+        [
+          request(blankNodePseudoKey, unboundPseudoKey),
+          request({ type: "uri", value: `${ex}b` }, unboundPseudoKey),
+          // NOTE: ex:a has a bound key, so there is no unbound cell for it
+          request({ type: "uri", value: `${ex}a` }, unboundPseudoKey),
+          request(blankNodePseudoKey, blankNodePseudoKey),
+        ].map((it) => batcher.load(it, signal)),
+      );
 
       const values = cells.map((cell) => cell.values.map((it) => it.value).toSorted());
       expect(values).toEqual([["7", "8"], ["2"], [], ["5", "6"]]);
@@ -375,7 +426,13 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
     test("every fetched key has cells with values", async () => {
       const queryToWrap = baseQuery("ORDER BY ?s ?k");
       const { runQuery } = trackedRunner();
-      const keys = await fetchKeys({ queryToWrap, idVars: ["s", "k"], excludedKeys: [], groupLimit: 100, runQuery });
+      const keys = await fetchKeys({
+        queryToWrap,
+        idVars: ["s", "k"],
+        excludedKeys: [],
+        groupLimit: 100,
+        runQuery,
+      });
       expect(keys.some((key) => key.k === unboundPseudoKey)).toBe(true);
       expect(keys.every((key) => Object.values(key).every((it) => it !== null))).toBe(true);
 
@@ -386,7 +443,9 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
         batchingStrategy: batchByColumn,
       });
       const signal = new AbortController().signal;
-      const cells = await Promise.all(keys.map((key) => batcher.load({ column: "v", key, limit: 10 }, signal)));
+      const cells = await Promise.all(
+        keys.map((key) => batcher.load({ column: "v", key, limit: 10 }, signal)),
+      );
       cells.forEach((cell) => expect(cell.values.length).toBeGreaterThan(0));
     });
 
@@ -401,13 +460,16 @@ function testPseudoKeys({ name, provider }: { name: string, provider: QueryStore
 
       // NOTE: 10 blank nodes share 6 distinct values, so a limit of 6 fits all values but not
       // all blank nodes
-      const cell = await batcher.load({ column: "v", key: { s: blankNodePseudoKey }, limit: 6 }, signal);
+      const cell = await batcher.load(
+        { column: "v", key: { s: blankNodePseudoKey }, limit: 6 },
+        signal,
+      );
       expect(cell.values.map((it) => it.value).toSorted()).toEqual(["3", "4", "5", "6", "7", "8"]);
     });
   });
 }
 
-const providers: { name: string, provider: QueryStoreProvider }[] = [
+const providers: { name: string; provider: QueryStoreProvider }[] = [
   { name: "Oxigraph", provider: OxigraphQueryStoreProvider },
   { name: "QLever", provider: QLeverQueryStoreProvider },
   { name: "Jena", provider: JenaQueryStoreProvider },

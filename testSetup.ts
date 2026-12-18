@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
-import * as matchers from 'jest-extended';
-import { Parser } from '@traqula/parser-sparql-1-1';
+import { expect } from "vite-plus/test";
+import * as matchers from "jest-extended";
+import { Parser } from "@traqula/parser-sparql-1-1";
 
 expect.extend({
   ...matchers,
@@ -16,7 +16,7 @@ expect.extend({
     } catch (e) {
       return {
         pass: false,
-        message: () => `${e}\n${received}`,
+        message: () => `${String(e)}\n${received}`,
       };
     }
   },
