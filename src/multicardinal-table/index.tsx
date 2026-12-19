@@ -3,7 +3,6 @@ import { flexRender, type PaginationState, type Table as TableData } from "@tans
 import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import { useState } from "react";
-import { defaultPagination } from "@/components/table_pagination_bar";
 import { cn } from "@/lib/utils";
 import { ColumnResizer } from "@/components/column_resizer";
 import { MulticardinalTableBody } from "./MulticardinalTableBody";
@@ -62,7 +61,7 @@ function MainComponent(props: Props): React.ReactNode {
 
   const [pagination, setPagination] = useControllableState<PaginationState>({
     prop: providedPagination,
-    defaultProp: defaultPagination,
+    defaultProp: { pageIndex: 0, pageSize: 10 },
     onChange: onPaginationChange,
   });
 

@@ -2,9 +2,7 @@ import { expect, test, describe } from "vite-plus/test";
 import type { QueryStoreProvider } from "./test-util/QueryStore";
 import {
   formatPaginatedQuery as rawFormatPaginatedQuery,
-  formatPaginatedCounterQuery as rawFormatPaginatedCounterQuery,
   tableToMulticardinalTable,
-  tableToCountPayload,
 } from "./compact-pagination";
 import type { MulticardinalTableData } from "./multi-cardinal-table-util";
 import type { SparqlTableResult, RdfTerm } from "./sparql_queries";
@@ -122,12 +120,10 @@ function testIntegration({
   name,
   queryStoreProvider,
   formatPaginatedQuery,
-  formatPaginatedCounterQuery,
 }: {
   name: string;
   queryStoreProvider: QueryStoreProvider;
   formatPaginatedQuery: typeof rawFormatPaginatedQuery;
-  formatPaginatedCounterQuery: typeof rawFormatPaginatedCounterQuery;
 }) {
   describe(name, async () => {
     describe("basic test", async () => {
@@ -237,32 +233,6 @@ function testIntegration({
           expectedRows,
           idCols,
         });
-      });
-
-      test("counting", async () => {
-        const globalRowCountVar = "__global_count";
-        const groupedRowCountVar = "__grouped_count";
-
-        const counterQuery = formatPaginatedCounterQuery({
-          queryToWrap,
-          globalLimit: 10_000,
-          globalRowCountVar,
-          groupedRowCountVar,
-          idVars: idCols,
-          propNameVar,
-          propValVar,
-        });
-
-        expect(counterQuery).toBeValidSparqlQuery();
-
-        const resultingTable = await store.executeQuery({ query: counterQuery });
-        const countPayload = tableToCountPayload({
-          resultingTable,
-          globalRowCountVar,
-          groupedRowCountVar,
-        });
-
-        expect(countPayload).toEqual(expectedCountPayload);
       });
     });
 
@@ -459,32 +429,6 @@ SELECT * WHERE{
           idCols,
         });
       });
-
-      test("counting", async () => {
-        const globalRowCountVar = "__global_count";
-        const groupedRowCountVar = "__grouped_count";
-
-        const counterQuery = formatPaginatedCounterQuery({
-          queryToWrap,
-          globalLimit: 10_000,
-          globalRowCountVar,
-          groupedRowCountVar,
-          idVars: idCols,
-          propNameVar,
-          propValVar,
-        });
-
-        expect(counterQuery).toBeValidSparqlQuery();
-
-        const resultingTable = await store.executeQuery({ query: counterQuery });
-        const countPayload = tableToCountPayload({
-          resultingTable,
-          globalRowCountVar,
-          groupedRowCountVar,
-        });
-
-        expect(countPayload).toEqual(expectedCountPayload);
-      });
     });
 
     // NOTE: What are we testing?
@@ -539,8 +483,6 @@ SELECT * WHERE{
       const store = await queryStoreProvider.storeFromTtl({ ttl });
       const idCols = ["TransactionRegion"];
 
-      const expectedCountPayload = { groupedCount: 4, globalCount: 4 };
-
       test("sanity check", () => {
         expect(queryToWrap).toBeValidSparqlQuery();
       });
@@ -583,32 +525,6 @@ SELECT * WHERE{
           expectedRows,
           idCols,
         });
-      });
-
-      test("counting", async () => {
-        const globalRowCountVar = "__global_count";
-        const groupedRowCountVar = "__grouped_count";
-
-        const counterQuery = formatPaginatedCounterQuery({
-          queryToWrap,
-          globalLimit: 10_000,
-          globalRowCountVar,
-          groupedRowCountVar,
-          idVars: idCols,
-          propNameVar,
-          propValVar,
-        });
-
-        expect(counterQuery).toBeValidSparqlQuery();
-
-        const resultingTable = await store.executeQuery({ query: counterQuery });
-        const countPayload = tableToCountPayload({
-          resultingTable,
-          globalRowCountVar,
-          groupedRowCountVar,
-        });
-
-        expect(countPayload).toEqual(expectedCountPayload);
       });
     });
 
@@ -709,33 +625,6 @@ SELECT * WHERE{
           idCols,
         });
       });
-
-      test("counting", async () => {
-        const globalRowCountVar = "__global_count";
-        const groupedRowCountVar = "__grouped_count";
-
-        const counterQuery = formatPaginatedCounterQuery({
-          queryToWrap,
-          globalLimit: 10_000,
-          globalRowCountVar,
-          groupedRowCountVar,
-          idVars: idCols,
-          propNameVar,
-          propValVar,
-        });
-
-        expect(counterQuery).toBeValidSparqlQuery();
-
-        const resultingTable = await store.executeQuery({ query: counterQuery });
-        const countPayload = tableToCountPayload({
-          resultingTable,
-          globalRowCountVar,
-          groupedRowCountVar,
-        });
-
-        const expectedCountPayload = { groupedCount: 9, globalCount: 22 };
-        expect(countPayload).toEqual(expectedCountPayload);
-      });
     });
   });
 }
@@ -749,11 +638,6 @@ const optimizedQuery: typeof rawFormatPaginatedQuery = (args) => {
   return optimizer(unoptimizedQuery);
 };
 
-const optimizedCounter: typeof rawFormatPaginatedCounterQuery = (args) => {
-  const unoptimizedQuery = rawFormatPaginatedCounterQuery(args);
-  return optimizer(unoptimizedQuery);
-};
-
 const providers: { name: string; queryStoreProvider: QueryStoreProvider }[] = [
   { name: "Oxigraph", queryStoreProvider: OxigraphQueryStoreProvider },
   { name: "QLever", queryStoreProvider: QLeverQueryStoreProvider },
@@ -763,16 +647,13 @@ const providers: { name: string; queryStoreProvider: QueryStoreProvider }[] = [
 const queryFormatters: {
   name: string;
   formatPaginatedQuery: typeof rawFormatPaginatedQuery;
-  formatPaginatedCounterQuery: typeof rawFormatPaginatedCounterQuery;
 }[] = [
   {
     name: "raw",
-    formatPaginatedCounterQuery: rawFormatPaginatedCounterQuery,
     formatPaginatedQuery: rawFormatPaginatedQuery,
   },
   {
     name: "optimized",
-    formatPaginatedCounterQuery: optimizedCounter,
     formatPaginatedQuery: optimizedQuery,
   },
 ];
@@ -785,7 +666,6 @@ const tests: TestItem[] = providers.flatMap((provider) => {
     name: `${provider.name} (${formatter.name})`,
     queryStoreProvider: provider.queryStoreProvider,
     formatPaginatedQuery: formatter.formatPaginatedQuery,
-    formatPaginatedCounterQuery: formatter.formatPaginatedCounterQuery,
   }));
 });
 

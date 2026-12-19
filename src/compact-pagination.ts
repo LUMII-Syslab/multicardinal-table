@@ -2,14 +2,8 @@ import type { MulticardinalTableData } from "./multi-cardinal-table-util";
 import { findVars, splitQueryPreamble } from "./query-util";
 import type { RdfTerm, SparqlTableResult } from "./sparql_queries";
 import { Data, Option, MutableHashMap } from "effect";
-import { Parser } from "@traqula/parser-sparql-1-1";
-import { type SolutionModifierOrder } from "@traqula/rules-sparql-1-1";
-import { Generator } from "@traqula/generator-sparql-1-1";
+import { fmtVars, injectOrderBy, lineAwareIndent } from "./compact-pagination/util";
 
-const indentation = "  ";
-const indent = (line: string) => `${indentation}${line}`;
-const lineAwareIndent = (src: string) => src.split("\n").map(indent).join("\n");
-const fmtVars = (vars: string[]) => vars.map((it) => `?${it}`).join(" ");
 const fmtSubquery = (subquery: string) => lineAwareIndent(["{", subquery, "}"].join("\n"));
 
 /**
@@ -39,44 +33,6 @@ function formatPropConstraints({
     // those rows out to reduce noise.
     `FILTER ( BOUND(?${propValVar}) )`,
   ];
-}
-
-function getOrderModifier(query: string): SolutionModifierOrder | undefined {
-  const parser = new Parser();
-  const ast = parser.parse(query);
-  if (!(ast.type === "query" && ast.subType === "select")) return undefined;
-  return ast.solutionModifiers.order;
-}
-
-function injectOrderBy({
-  queryToWrap,
-  newQuery,
-}: {
-  queryToWrap: string;
-  newQuery: string;
-}): string {
-  const orderModifier = getOrderModifier(queryToWrap);
-  // NOTE: Nothing to inject and thus we can return the query as is
-  if (!orderModifier) return newQuery;
-
-  const parser = new Parser();
-  const generator = new Generator();
-
-  const ast = parser.parse(newQuery);
-
-  if (!(ast.type === "query" && ast.subType === "select")) {
-    throw new Error("Expected SELECT query, got something else!");
-  }
-
-  const newAst: typeof ast = {
-    ...ast,
-    solutionModifiers: {
-      ...ast.solutionModifiers,
-      order: orderModifier,
-    },
-  };
-
-  return generator.generate(newAst);
 }
 
 export function formatPaginatedQuery({
@@ -266,33 +222,4 @@ export function tableToMulticardinalTable({
     restCols,
     rows: resRows,
   };
-}
-
-interface CountPayload {
-  globalCount: number;
-  groupedCount: number;
-}
-
-export function tableToCountPayload({
-  resultingTable,
-  globalRowCountVar,
-  groupedRowCountVar,
-}: {
-  resultingTable: SparqlTableResult;
-  globalRowCountVar: string;
-  groupedRowCountVar: string;
-}): CountPayload {
-  const firstRow = resultingTable.results.bindings[0];
-  if (!firstRow) throw new Error("No rows!");
-
-  const maybeGlobalCount = firstRow[globalRowCountVar];
-  if (!maybeGlobalCount) throw new Error("global count does not exist!");
-
-  const globalCount = Number(maybeGlobalCount.value);
-
-  const maybeGroupedCount = firstRow[groupedRowCountVar];
-  if (!maybeGroupedCount) throw new Error("grouped count does not exist!");
-
-  const groupedCount = Number(maybeGroupedCount.value);
-  return { globalCount, groupedCount };
 }

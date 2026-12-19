@@ -36,7 +36,6 @@
     "graphology-traversal": "^0.3.1",
     "immer": "^11.1.18",
     "lucide-react": "^0.555.0",
-    "n3": "^1.26.0",
     "radix-ui": "^1.4.3",
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.17"
@@ -54,7 +53,6 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/n3": "^1.26.1",
     "@types/node": "^24.6.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
