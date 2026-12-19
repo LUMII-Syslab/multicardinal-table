@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check (format, lint, types)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version: "24"
+          cache: true
+      - run: vp check
+
+  build:
+    name: Build library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version: "24"
+          cache: true
+      - run: vp run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  coverage:
+    name: Test coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version: "24"
+          cache: true
+      # Storybook tests run in a headless Chromium via Playwright
+      - run: npx playwright install --with-deps chromium
+      - run: vp run test:coverage
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: coverage
+          if-no-files-found: error
+
+  storybook:
+    name: Build Storybook
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version: "24"
+          cache: true
+      - run: vp run build-storybook
+      - uses: actions/upload-artifact@v7
+        with:
+          name: storybook
+          path: storybook-static
+          if-no-files-found: error
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: [check, build, coverage, storybook]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: site/coverage
+      - uses: actions/download-artifact@v8
+        with:
+          name: storybook
+          path: site/storybook
+      - name: Write index page
+        run: |
+          cat > site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <title>multicardinal-table</title>
+            </head>
+            <body>
+              <h1>multicardinal-table</h1>
+              <ul>
+                <li><a href="./storybook/">Storybook</a></li>
+                <li><a href="./coverage/">Test coverage</a></li>
+              </ul>
+            </body>
+          </html>
+          EOF
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5

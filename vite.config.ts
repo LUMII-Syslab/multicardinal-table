@@ -1411,6 +1411,9 @@ export default defineConfig({
         ],
         test: {
           name: "storybook",
+          // NOTE: Some stories wait through React Query's retry backoff (~11s before an error is
+          // shown), which leaves too little headroom under the default timeout with coverage on
+          testTimeout: 30_000,
           browser: {
             enabled: true,
             headless: true,

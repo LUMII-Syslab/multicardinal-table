@@ -81,13 +81,14 @@ function inferLimit(query: string): number | null {
 
 /**
  * Whether the key query excludes `key`, see `formatKeyQuery`. Every key that is left out is one
- * `||` alternative of the exclusion filter, which compares each key value with `=`.
+ * `||` alternative of the exclusion filter, which compares the lexical form of each key value with
+ * `STR(?__keyValue_x) = STR("value")`, see `formatSameTerm`.
  */
 function isExcludedKey(query: string, key: Group["idValues"]): boolean {
   const exclusion = query.match(/FILTER\(!\(([\s\S]*)\)\)\s*\}\s*LIMIT/)?.[1];
   if (!exclusion) return false;
   return exclusion.split("||").some((alternative) => {
-    const values = [...alternative.matchAll(/\?__keyValue_(\w+) = "([^"]*)"/g)];
+    const values = [...alternative.matchAll(/STR\(\?__keyValue_(\w+)\) = STR\("([^"]*)"/g)];
     return values.length > 0 && values.every(([, idVar, value]) => key[idVar]?.value === value);
   });
 }
