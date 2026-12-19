@@ -37,7 +37,7 @@ jobs:
           if-no-files-found: error
 
   coverage:
-    name: Test coverage
+    name: Test coverage and UI report
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,12 +47,20 @@ jobs:
           cache: true
       # Storybook tests run in a headless Chromium via Playwright
       - run: npx playwright install --with-deps chromium
-      - run: vp run test:coverage
+      # Also writes a static Vitest UI export (with coverage embedded) to .vitest
+      - run: vp run test:report
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: coverage
           path: coverage
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-ui
+          path: .vitest
+          include-hidden-files: true
           if-no-files-found: error
 
   storybook:
@@ -91,6 +99,10 @@ jobs:
           path: site/coverage
       - uses: actions/download-artifact@v8
         with:
+          name: test-ui
+          path: site/test-ui
+      - uses: actions/download-artifact@v8
+        with:
           name: storybook
           path: site/storybook
       - name: Write index page
@@ -107,6 +119,7 @@ jobs:
               <ul>
                 <li><a href="./storybook/">Storybook</a></li>
                 <li><a href="./coverage/">Test coverage</a></li>
+                <li><a href="./test-ui/">Test results (Vitest UI)</a></li>
               </ul>
             </body>
           </html>
