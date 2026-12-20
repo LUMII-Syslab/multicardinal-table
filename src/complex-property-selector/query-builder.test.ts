@@ -356,6 +356,116 @@ describe("formatQuery constraints", () => {
     expect(compacted).toContain('FILTER ( LANGMATCHES( LANG( ?label ) , "en" ) )');
   });
 
+  const regex = (
+    target: Constraint["target"],
+    value: Constraint["value"],
+    caseInsensitive?: boolean,
+  ): Constraint => ({ subType: "regex", id: "c4", target, value, caseInsensitive });
+
+  test("regex matches property text against a literal pattern", () => {
+    const { compacted } = run({
+      properties: [prop("p1", ["http://name"])],
+      constraints: [
+        regex({ kind: "property", propertyId: "p1" }, { kind: "literal", value: "^Ann?a$" }),
+      ],
+    });
+
+    expect(compacted).toContain(
+      'FILTER ( ( BOUND( ?name ) && REGEX( STR( ?name ) , "^Ann?a$" ) ) )',
+    );
+  });
+
+  test("case-insensitive regex adds the i flag", () => {
+    const { compacted } = run({
+      properties: [prop("p1", ["http://name"])],
+      constraints: [
+        regex({ kind: "property", propertyId: "p1" }, { kind: "literal", value: "ann" }, true),
+      ],
+    });
+
+    expect(compacted).toContain('REGEX( STR( ?name ) , "ann" , "i" )');
+  });
+
+  test("regex on the subject is not guarded", () => {
+    const { compacted } = run({
+      properties: [],
+      constraints: [regex({ kind: "subject" }, { kind: "literal", value: "^urn:" })],
+    });
+
+    expect(compacted).toContain('FILTER ( REGEX( STR( ?this ) , "^urn:" ) )');
+    expect(compacted).not.toContain("BOUND");
+  });
+
+  test("regex with properties as target and pattern guards both", () => {
+    const { compacted } = run({
+      properties: [prop("p1", ["http://name"]), prop("p2", ["http://pattern"])],
+      constraints: [
+        regex({ kind: "property", propertyId: "p1" }, { kind: "property", propertyId: "p2" }),
+      ],
+    });
+
+    expect(compacted).toContain(
+      "( BOUND( ?name ) && BOUND( ?pattern ) ) && REGEX( STR( ?name ) , STR( ?pattern ) )",
+    );
+  });
+
+  test("regex with the same property twice guards it once", () => {
+    const { compacted } = run({
+      properties: [prop("p1", ["http://name"])],
+      constraints: [
+        regex({ kind: "property", propertyId: "p1" }, { kind: "property", propertyId: "p1" }),
+      ],
+    });
+
+    expect(compacted.match(/BOUND/g)).toHaveLength(1);
+  });
+
+  test("regex with a literal target is not converted with STR", () => {
+    const { compacted } = run({
+      properties: [],
+      constraints: [regex({ kind: "literal", value: "abc" }, { kind: "literal", value: "b" })],
+    });
+
+    expect(compacted).toContain('REGEX( "abc" , "b" )');
+  });
+
+  test("negated regex keeps items without the property", () => {
+    const { compacted } = run({
+      properties: [prop("p1", ["http://name"])],
+      constraints: [
+        {
+          ...regex({ kind: "property", propertyId: "p1" }, { kind: "literal", value: "x" }),
+          negated: true,
+        },
+      ],
+    });
+
+    expect(compacted).toContain('! ( BOUND( ?name ) && REGEX( STR( ?name ) , "x" ) )');
+  });
+
+  test("regex pattern is escaped", () => {
+    const { query } = run({
+      properties: [prop("p1", ["http://name"])],
+      constraints: [
+        regex({ kind: "property", propertyId: "p1" }, { kind: "literal", value: '\\d+"' }),
+      ],
+    });
+
+    expect(query).toContain('"\\\\d+\\""');
+  });
+
+  test("incomplete regex is left out", () => {
+    const { compacted } = run({
+      properties: [prop("p1", ["http://name"])],
+      constraints: [
+        regex({ kind: "property", propertyId: "p1" }, { kind: "literal", value: "" }),
+        regex({ kind: "property", propertyId: "removed" }, { kind: "literal", value: "a" }),
+      ],
+    });
+
+    expect(compacted).not.toContain("FILTER");
+  });
+
   test("langEquals literal is escaped", () => {
     const { query } = run({
       properties: [prop("p1", ["http://label"])],

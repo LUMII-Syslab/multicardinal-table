@@ -57,6 +57,8 @@ const exampleSuggestions: SuggestionsFetcher = async ({ target }) => {
     case "langEquals":
     case "langMatches":
       return ["en", "lv", "de", "fr", "es", "ru"].map((lang) => ({ value: lang, label: lang }));
+    case "regex":
+      return ["^A", "son$", "^[0-9]+$"].map((pattern) => ({ value: pattern, label: pattern }));
   }
 };
 
@@ -170,6 +172,13 @@ const exampleSelection: ComplexPropertySelection = {
       ],
     },
     { subType: "group", id: "g5", operator: "and", negated: true, children: [] },
+    {
+      subType: "regex",
+      id: "c9",
+      caseInsensitive: true,
+      target: { kind: "property", propertyId: "p3" },
+      value: { kind: "literal", value: "@example\\.org$" },
+    },
   ],
 };
 
@@ -753,6 +762,111 @@ export const RemovingNestedConstraint: Story = {
           children: [{ subType: "group", id: "g2", operator: "or", children: [] }],
         },
       ]);
+    });
+  },
+};
+
+export const RegexConstraint: Story = {
+  args: {},
+  play: async ({ mount, userEvent, step }) => {
+    const user = userEvent.setup({});
+    const canvas = await mount(
+      <SelectionJsonProbe
+        defaultSelection={{
+          properties: [{ id: "p1", alternatives: [["name"]], mandatory: false }],
+          constraints: [],
+        }}
+        suggestionsFetcher={exampleSuggestions}
+      />,
+    );
+    const patternInput = () => canvas.getByRole("combobox", { name: "Pattern: literal value" });
+
+    await step("Pick the Regex constraint kind", async () => {
+      await user.click(canvas.getByRole("button", { name: "Add constraint or group" }));
+      await user.click(await screen.findByRole("menuitem", { name: /^Regex/ }));
+      await expect(canvas.getByRole("heading", { name: "Regex constraint" })).toBeInTheDocument();
+      await expect(canvas.queryByRole("alert")).toBeNull();
+    });
+
+    await step("Invalid pattern shows a warning", async () => {
+      await commitCustomValue(patternInput(), "(Ann");
+      await expect(canvas.getByRole("alert")).toHaveTextContent(
+        "This does not look like a valid regular expression.",
+      );
+    });
+
+    await step("Valid pattern clears the warning", async () => {
+      await commitCustomValue(patternInput(), "^Ann?a$");
+      await expect(canvas.queryByRole("alert")).toBeNull();
+    });
+
+    await step("Ignore letter case", async () => {
+      const toggle = canvas.getByRole("group", { name: "Letter case" });
+      await expect(within(toggle).getByRole("radio", { name: "Match case" })).toBeChecked();
+      await user.click(within(toggle).getByRole("radio", { name: "Ignore case" }));
+    });
+
+    await step("Validate selection", async () => {
+      await expect(readSelectionJson(canvas).constraints).toEqual([
+        {
+          subType: "regex",
+          id: "c1",
+          target: { kind: "property", propertyId: "p1" },
+          value: { kind: "literal", value: "^Ann?a$" },
+          caseInsensitive: true,
+        },
+      ]);
+    });
+
+    await step("Main view shows the case-insensitive constraint", async () => {
+      await user.click(canvas.getByRole("button", { name: "Up one level" }));
+      await expect(
+        canvas.getByRole("button", {
+          name: /^Edit constraint Regex: name matches \(ignore case\) "\^Ann\?a\$"/,
+        }),
+      ).toBeInTheDocument();
+      await expect(canvas.getByText("matches (ignore case)")).toBeInTheDocument();
+    });
+
+    await step("Match case again", async () => {
+      await user.click(canvas.getByRole("button", { name: /^Edit constraint Regex/ }));
+      const toggle = canvas.getByRole("group", { name: "Letter case" });
+      await user.click(within(toggle).getByRole("radio", { name: "Match case" }));
+      await expect(readSelectionJson(canvas).constraints[0]).toMatchObject({
+        caseInsensitive: false,
+      });
+      await user.click(canvas.getByRole("button", { name: "Up one level" }));
+      await expect(
+        canvas.getByRole("button", { name: /^Edit constraint Regex: name matches "/ }),
+      ).toBeInTheDocument();
+    });
+
+    await step("Pattern can refer to a property", async () => {
+      await user.click(canvas.getByRole("button", { name: /^Edit constraint Regex/ }));
+      const toggle = canvas.getByRole("group", { name: "Pattern: kind of value" });
+      await user.click(within(toggle).getByRole("radio", { name: "Property" }));
+      await expect(canvas.queryByRole("alert")).toBeNull();
+      await expect(readSelectionJson(canvas).constraints[0]).toMatchObject({
+        value: { kind: "subject" },
+      });
+      await user.click(canvas.getByRole("combobox", { name: "Pattern: property" }));
+      await user.click(await screen.findByRole("option", { name: "name" }));
+      await expect(readSelectionJson(canvas).constraints[0]).toMatchObject({
+        value: { kind: "property", propertyId: "p1" },
+      });
+      await user.click(canvas.getByRole("combobox", { name: "Pattern: property" }));
+      await user.click(await screen.findByRole("option", { name: "Subject" }));
+      await expect(readSelectionJson(canvas).constraints[0]).toMatchObject({
+        value: { kind: "subject" },
+      });
+    });
+
+    await step("Target can be changed", async () => {
+      await user.click(canvas.getByRole("combobox", { name: "Target item: property" }));
+      await user.click(await screen.findByRole("option", { name: "Subject" }));
+      await expect(readSelectionJson(canvas).constraints[0]).toMatchObject({
+        target: { kind: "subject" },
+      });
     });
   },
 };

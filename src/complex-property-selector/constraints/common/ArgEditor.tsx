@@ -28,6 +28,7 @@ export function ArgEditor({
   onArgChange,
   suggestionTarget,
   literalPlaceholder,
+  error,
 }: {
   title: string;
   arg: ConstraintArg;
@@ -35,6 +36,8 @@ export function ArgEditor({
   /** Target of suggestions for the literal value. */
   suggestionTarget: SuggestionTarget;
   literalPlaceholder?: string;
+  /** Problem with the literal value, shown below it. */
+  error?: string | null;
 }) {
   const mode: ArgMode = arg.kind === "literal" ? "literal" : "property";
 
@@ -89,6 +92,11 @@ export function ArgEditor({
             }
           />
           <Hint>A fixed value, used exactly as written.</Hint>
+          {error && (
+            <p role="alert" className="m-0 text-[13px] text-destructive">
+              {error}
+            </p>
+          )}
         </>
       ) : (
         <>

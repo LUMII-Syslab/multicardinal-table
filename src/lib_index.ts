@@ -30,6 +30,7 @@ export {
   type EqualsConstraint,
   type LangEqualsConstraint,
   type LangMatchesConstraint,
+  type RegexConstraint,
   makeDefaultSelection,
   constraintExpression,
   formatQuery,

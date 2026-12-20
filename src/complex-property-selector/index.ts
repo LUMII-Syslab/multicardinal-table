@@ -27,6 +27,7 @@ export {
   type EqualsConstraint,
   type LangEqualsConstraint,
   type LangMatchesConstraint,
+  type RegexConstraint,
 } from "./constraints";
 export { makeDefaultSelection } from "./util";
 export { constraintExpression, formatQuery, type VarInfo } from "./query-builder";
