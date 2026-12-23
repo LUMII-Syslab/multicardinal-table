@@ -576,6 +576,59 @@ describe("dropUselessOptionals", () => {
     expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
   });
 
+  test("Grouped optional is not split when one of its variables is needed", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s ?a { ?s a :C .
+  OPTIONAL { ?s :author ?a . ?a :name ?name }
+  OPTIONAL { ?s :title ?title } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(
+      normalizeQuery(`
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s ?a { ?s a :C .
+  OPTIONAL { ?s :author ?a . ?a :name ?name } }`),
+    );
+  });
+
+  test("Grouped optional is kept when only a variable of its last triple is needed", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s ?name { ?s a :C .
+  OPTIONAL { ?s :author ?a . ?a :name ?name } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Grouped optional is dropped as a whole when none of its variables are needed", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s { ?s a :C .
+  OPTIONAL { ?s :author ?a . ?a :name ?name } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(
+      normalizeQuery(`PREFIX : <http://example.org/> SELECT DISTINCT ?s { ?s a :C . }`),
+    );
+  });
+
+  test("Query with nested OPTIONAL is not optimized", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s ?name { ?s a :C .
+  OPTIONAL { ?s :author ?a OPTIONAL { ?a :name ?name } }
+  OPTIONAL { ?s :title ?title } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
   test("Dangling optional binding a selected variable is kept", () => {
     const queryToOptimize = `
  PREFIX : <http://example.org/>

@@ -285,29 +285,31 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   if (orderVarsOrNull.includes(null)) return select;
   const orderVars = orderVarsOrNull.flatMap((it) => it ?? []);
 
-  // NOTE: Simplified structure that is used for gathering BGP{...} and OPIONAL{BGP{...}}
+  // NOTE: Simplified structure that is used for gathering BGP{...} and OPIONAL{BGP{...}}. A required
+  // pattern is a single triple, an optional pattern holds all triples of its OPTIONAL, because
+  // splitting `OPTIONAL { a . b }` into `OPTIONAL { a } OPTIONAL { b }` changes the result.
   interface SimplePattern {
-    tripleNesting: TripleNesting;
+    triples: TripleNesting[];
     optional: boolean;
   }
 
-  // NOTE: Ensure that every pattern is either optional or bgp and collect them in a flat list
-  function flattenPatterns(patterns: Pattern[], inheritedOptional: boolean): SimplePattern[] {
-    return patterns.flatMap((it) => {
-      if (it.type === "pattern" && it.subType === "bgp") {
-        return it.triples.map((tripleNesting) => {
-          // NOTE: This type happens with blank nodes, we don't handle that
-          if (tripleNesting.type === "tripleCollection") throw "unexpected";
-          return {
-            tripleNesting,
-            optional: inheritedOptional,
-          };
-        });
-      }
+  function bgpTriples(pattern: Pattern): TripleNesting[] {
+    if (pattern.type !== "pattern" || pattern.subType !== "bgp") throw "unexpected";
+    return pattern.triples.map((tripleNesting) => {
+      // NOTE: This type happens with blank nodes, we don't handle that
+      if (tripleNesting.type === "tripleCollection") throw "unexpected";
+      return tripleNesting;
+    });
+  }
+
+  // NOTE: Ensure that every pattern is either optional or bgp and collect them in a flat list.
+  // OPTIONAL may only contain triples: nested OPTIONALs can't be flattened without changing results.
+  function flattenPatterns(patterns: Pattern[]): SimplePattern[] {
+    return patterns.flatMap((it): SimplePattern[] => {
       if (it.type === "pattern" && it.subType === "optional") {
-        return flattenPatterns(it.patterns, true);
+        return [{ triples: it.patterns.flatMap(bgpTriples), optional: true }];
       }
-      throw "unexpected";
+      return bgpTriples(it).map((triple) => ({ triples: [triple], optional: false }));
     });
   }
 
@@ -337,7 +339,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   let simplePatterns: SimplePattern[] | null;
 
   try {
-    simplePatterns = flattenPatterns(triplePatterns, false);
+    simplePatterns = flattenPatterns(triplePatterns);
   } catch (e) {
     if (e === "unexpected") simplePatterns = null;
     else throw e;
@@ -359,11 +361,12 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     return [];
   });
 
-  // NOTE: Variables of a triple pattern, including the predicate. Paths can't contain variables.
+  // NOTE: Variables of the triples of a pattern, including predicates. Paths can't contain variables.
   function tripleVars(pattern: SimplePattern): string[] {
-    const { subject, predicate, object } = pattern.tripleNesting;
-    const vars = [subject, predicate, object].flatMap((it) =>
-      it.type === "term" && it.subType === "variable" ? [it.value] : [],
+    const vars = pattern.triples.flatMap(({ subject, predicate, object }) =>
+      [subject, predicate, object].flatMap((it) =>
+        it.type === "term" && it.subType === "variable" ? [it.value] : [],
+      ),
     );
     return [...new Set(vars)];
   }
@@ -527,7 +530,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
 
   const finalPatterns: Pattern[] = [
     ...finalSimplePatterns.map((it) => {
-      const bgp = F.patternBgp([it.tripleNesting], F.gen());
+      const bgp = F.patternBgp(it.triples, F.gen());
       return it.optional ? F.patternOptional([bgp], F.gen()) : bgp;
     }),
     ...extraPatterns,
