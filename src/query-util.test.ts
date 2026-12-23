@@ -629,6 +629,73 @@ describe("dropUselessOptionals", () => {
     expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
   });
 
+  describe("Optional binding a VALUES variable is kept", () => {
+    const cases: { name: string; select: string; values: string }[] = [
+      { name: "single UNDEF", select: "?y ?x", values: "VALUES ?x { UNDEF }" },
+      { name: "single UNDEF, not selected", select: "?y", values: "VALUES ?x { UNDEF }" },
+      { name: "single bound value", select: "?y", values: "VALUES ?x { :a }" },
+      { name: "bound value and UNDEF", select: "?y ?x", values: "VALUES ?x { :a UNDEF }" },
+      {
+        name: "multi-variable, all UNDEF",
+        select: "?y ?x ?w",
+        values: "VALUES (?x ?w) { (UNDEF UNDEF) }",
+      },
+      {
+        name: "multi-variable, some UNDEF",
+        select: "?y ?x",
+        values: "VALUES (?x ?w) { (:a UNDEF) (UNDEF :d) }",
+      },
+      {
+        name: "multi-variable, mixed amounts of UNDEF",
+        select: "?y",
+        values: "VALUES (?x ?w) { (UNDEF UNDEF) (:a UNDEF) (UNDEF :d) (:c :d) }",
+      },
+      {
+        name: "multi-variable, no UNDEF",
+        select: "?y ?w",
+        values: "VALUES (?x ?w) { (:a :b) (:c :b) }",
+      },
+    ];
+
+    for (const distinct of ["", "DISTINCT", "REDUCED"]) {
+      for (const { name, select, values } of cases) {
+        test(`${name}${distinct ? ` (${distinct})` : ""}`, () => {
+          const optionals = values.includes("?w")
+            ? "OPTIONAL { ?y :name ?x } OPTIONAL { ?y :q ?w }"
+            : "OPTIONAL { ?y :name ?x }";
+          const query = `
+ PREFIX : <http://example.org/>
+ SELECT ${distinct} ${select} { ?y :p ?z .
+  ${optionals}
+  ${values} }`;
+
+          const newQuery = optimize(query);
+
+          expect(newQuery).toEqual(normalizeQuery(query));
+        });
+      }
+    }
+
+    test("Unrelated optionals are still dropped", () => {
+      const query = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?y { ?y :p ?z .
+  OPTIONAL { ?y :name ?x }
+  OPTIONAL { ?y :q ?w }
+  VALUES (?x ?y) { (UNDEF :y1) (:c UNDEF) } }`;
+
+      const newQuery = optimize(query);
+
+      expect(newQuery).toEqual(
+        normalizeQuery(`
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?y { ?y :p ?z .
+  OPTIONAL { ?y :name ?x }
+  VALUES (?x ?y) { (UNDEF :y1) (:c UNDEF) } }`),
+      );
+    });
+  });
+
   test("Dangling optional binding a selected variable is kept", () => {
     const queryToOptimize = `
  PREFIX : <http://example.org/>

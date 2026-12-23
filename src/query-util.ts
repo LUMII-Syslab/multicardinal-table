@@ -353,12 +353,18 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     pattern: SimplePattern;
   }
 
-  // NOTE: Variables introduced by BIND and VALUES are always bound, so they count as known
+  // NOTE: Variables introduced by BIND are always bound, so they count as known
   const extraVars = extraPatterns.flatMap((it) => {
-    if (it.type !== "pattern") return [];
-    if (it.subType === "bind") return [it.variable.value];
-    if (it.subType === "values") return it.variables.map((variable) => variable.value);
-    return [];
+    if (it.type !== "pattern" || it.subType !== "bind") return [];
+    return [it.variable.value];
+  });
+
+  // NOTE: VALUES variables are not known: a row may leave them UNDEF, and VALUES is joined with the
+  // patterns, so it constrains (or fills in) whatever an OPTIONAL binds to the same variable. Like
+  // FILTER variables, they are needed.
+  const valuesVars = extraPatterns.flatMap((it) => {
+    if (it.type !== "pattern" || it.subType !== "values") return [];
+    return it.variables.map((variable) => variable.value);
   });
 
   // NOTE: Variables of the triples of a pattern, including predicates. Paths can't contain variables.
@@ -498,6 +504,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   const keyVars = [
     ...select.variables.flatMap((it) => (it.type === "term" ? it.value : [])),
     ...filterVars,
+    ...valuesVars,
     ...orderVars,
   ];
 
