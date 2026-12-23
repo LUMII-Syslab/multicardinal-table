@@ -2,7 +2,8 @@ import { GenericContainer, Wait } from "testcontainers";
 import type { TestProject } from "vite-plus/test/node";
 import { shouldSkipContainer } from "./docker";
 
-const imageName = "openlink/virtuoso-opensource-7:7.2.17-r25.1-g2850f18-alpine";
+// NOTE: Newer builds of 7.2.17 (seen in r25.1) order numbers as strings, e.g. 1000 < 2 < 300
+const imageName = "openlink/virtuoso-opensource-7:7.2.17-r24-g49d82bd-alpine";
 const port = 8890;
 
 // NOTE: Compared to the default config, this one does not install the Conductor web UI nor load

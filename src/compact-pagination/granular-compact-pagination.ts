@@ -41,6 +41,8 @@ export function keyValueVar(idVar: string): string {
  */
 const neverBoundVar = "__unbound";
 
+const xsdString = "http://www.w3.org/2001/XMLSchema#string";
+
 /**
  * Ranks follow the SPARQL ORDER BY order of unbound values, blank nodes and other terms.
  */
@@ -64,22 +66,28 @@ function formatKeyBinds(idVar: string): string[] {
  * such as literals of an unknown datatype or, in QLever, a number and a string or an IRI and a
  * literal. An error in the exclusion FILTER drops the row, so keys would be skipped.
  *
- * NOTE: The parts of `term` are taken by the same functions as those of `expr`, so that both are
- * normalized alike. QLever stores some literals by their value: for `"1.0"^^xsd:decimal` results
- * show `"1.0"`, but `STR` gives `"1"` and `DATATYPE` gives `xsd:double`.
+ * NOTE: The value and datatype of `term` are taken by the same functions as those of `expr`, so
+ * that both are normalized alike. QLever stores some literals by their value: for
+ * `"1.0"^^xsd:decimal` results show `"1.0"`, but `STR` gives `"1"` and `DATATYPE` gives
+ * `xsd:double`.
  */
 function formatSameTerm(expr: string, term: RdfTerm): string {
   const formatted = formatTermAsLiteral(term);
   if (term.type === "uri") return `(isIRI(${expr}) && ${expr} = ${formatted})`;
   if (term.type !== "literal") throw new Error(`Unexpected key term type: ${term.type}`);
-  // NOTE: Some engines do not give the datatype of a language tagged literal
-  const datatype = term["xml:lang"] ? [] : [`DATATYPE(${expr}) = DATATYPE(${formatted})`];
+  const languageTag = (term["xml:lang"] ?? "").toLowerCase();
+  const isString = !term.datatype || term.datatype === xsdString;
+  // NOTE: In Virtuoso `LANG` of a constant without a language tag and `DATATYPE` of a constant
+  // string are not equal to anything, so these parts of `term` are written out
+  const formattedLang = formatTermAsLiteral({ type: "literal", value: languageTag });
+  const formattedDatatype = isString ? `<${xsdString}>` : `DATATYPE(${formatted})`;
   return `(${[
     `isLITERAL(${expr})`,
     // NOTE: Language tags are case-insensitive. `LCASE` also keeps QLever from rewriting the
     // comparison into a language filter, which keeps the wrong rows when the query has ORDER BY
-    `LCASE(LANG(${expr})) = LCASE(LANG(${formatted}))`,
-    ...datatype,
+    `LCASE(LANG(${expr})) = ${formattedLang}`,
+    // NOTE: Some engines do not give the datatype of a language tagged literal
+    ...(languageTag ? [] : [`DATATYPE(${expr}) = ${formattedDatatype}`]),
     `STR(${expr}) = STR(${formatted})`,
   ].join(" && ")})`;
 }
@@ -117,17 +125,28 @@ function formatKeyExclusion(idVars: string[], excludedKeys: Key[]): string[] {
 
 /**
  * The order of `queryToWrap`, in which each id var is replaced by its rank and value vars.
+ *
+ * NOTE: With ORDER BY and LIMIT, Virtuoso merges DISTINCT rows whose ordered values are equal, even
+ * if they are different terms (`1`, `"1"^^xsd:int`), so keys would be missing. Ordering by the
+ * datatype last keeps them apart and only affects the order of ties.
  */
 function keyOrderDefs(queryToWrap: string, idVars: string[]): Ordering[] {
   const F = new AstFactory();
-  return (getOrderModifier(queryToWrap)?.orderDefs ?? []).flatMap((orderDef) => {
+  const orderedIdVars = new Set<string>();
+  const orderDefs = (getOrderModifier(queryToWrap)?.orderDefs ?? []).flatMap((orderDef) => {
     const { expression } = orderDef;
     if (!(F.isTermVariable(expression) && idVars.includes(expression.value))) return [orderDef];
+    orderedIdVars.add(expression.value);
     return [keyRankVar(expression.value), keyValueVar(expression.value)].map((it) => ({
       ...orderDef,
       expression: F.termVariable(it, F.gen()),
     }));
   });
+  if (orderedIdVars.size === 0) return orderDefs;
+
+  const tieBreakers = [...orderedIdVars].map((it) => `STR(DATATYPE(?${keyValueVar(it)}))`);
+  const tieBreakerQuery = `SELECT * WHERE {} ORDER BY ${tieBreakers.join(" ")}`;
+  return [...orderDefs, ...(getOrderModifier(tieBreakerQuery)?.orderDefs ?? [])];
 }
 
 /**

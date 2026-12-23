@@ -100,7 +100,7 @@ describe("formatKeyQuery", () => {
     expect(result).toContain(
       "((?__keyRank_item = 2 && (isIRI(?__keyValue_item) && ?__keyValue_item = <http://example.com/a>))" +
         " && (?__keyRank_name = 2 && (isLITERAL(?__keyValue_name)" +
-        ` && LCASE(LANG(?__keyValue_name)) = LCASE(LANG(${int}))` +
+        ` && LCASE(LANG(?__keyValue_name)) = ""` +
         ` && DATATYPE(?__keyValue_name) = DATATYPE(${int})` +
         ` && STR(?__keyValue_name) = STR(${int}))))`,
     );
@@ -108,6 +108,25 @@ describe("formatKeyQuery", () => {
     expect(result).not.toMatch(/\?__keyValue_name = "/);
     expect(result).toContain("(?__keyRank_item = 1 && ?__keyRank_name = 0)");
     expect(result).toContain("(?__keyRank_item = 0 && ?__keyRank_name = 1)");
+  });
+
+  test("language tag and string datatype of excluded keys are written out", () => {
+    const result = formatKeyQuery({
+      queryToWrap: "SELECT * WHERE { ?a ?p ?b }",
+      idVars: ["b"],
+      excludedKeys: [
+        { b: { type: "literal", value: "x" } },
+        { b: { type: "literal", value: "y", "xml:lang": "en-US" } },
+      ],
+      groupLimit: 10,
+    });
+
+    // NOTE: Virtuoso does not evaluate `LANG("x")` and `DATATYPE("x")` properly
+    expect(result).toBeValidSparqlQuery();
+    expect(result).toContain(
+      'LCASE(LANG(?__keyValue_b)) = "" && DATATYPE(?__keyValue_b) = <http://www.w3.org/2001/XMLSchema#string>',
+    );
+    expect(result).toContain('LCASE(LANG(?__keyValue_b)) = "en-us" && STR(');
   });
 
   test("excluded keys with ORDER BY are still a valid query", () => {
@@ -122,9 +141,7 @@ describe("formatKeyQuery", () => {
 
     expect(result).toBeValidSparqlQuery();
     expect(result).toContain("ORDER BY");
-    expect(result).toMatch(
-      /LCASE\(\s*LANG\(\s*\?__keyValue_b\s*\)\s*\)\s*=\s*LCASE\(\s*LANG\(\s*"x"@en\s*\)\s*\)/,
-    );
+    expect(result).toMatch(/LCASE\(\s*LANG\(\s*\?__keyValue_b\s*\)\s*\)\s*=\s*"en"/);
     expect(result).toMatch(/STR\(\s*\?__keyValue_b\s*\)\s*=\s*STR\(\s*"x"@en\s*\)/);
   });
 
@@ -151,7 +168,11 @@ describe("formatKeyQuery", () => {
     expect(result).toBeValidSparqlQuery();
     const order = result.slice(result.lastIndexOf("ORDER BY"));
     expect(order).toMatch(
-      /^ORDER BY ASC \( \?__keyRank_a \) ASC \( \?__keyValue_a \) DESC \( \?__keyRank_b \) DESC \( \?__keyValue_b \) ASC \( \?c \)\s*LIMIT/,
+      /^ORDER BY ASC \( \?__keyRank_a \) ASC \( \?__keyValue_a \) DESC \( \?__keyRank_b \) DESC \( \?__keyValue_b \) ASC \( \?c \)/,
+    );
+    // NOTE: Virtuoso would merge keys of equal value but different datatype without these
+    expect(order).toMatch(
+      /ASC \( \?c \)\s*ASC \(\s*STR\(\s*DATATYPE\(\s*\?__keyValue_a\s*\)\s*\)\s*\)\s*ASC \(\s*STR\(\s*DATATYPE\(\s*\?__keyValue_b\s*\)\s*\)\s*\)\s*LIMIT/,
     );
   });
 
