@@ -425,6 +425,64 @@ describe("dropUselessOptionals", () => {
 
     expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
   });
+
+  test("Optional binding a selected predicate variable is kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT ?s ?p { ?s a :C .
+  OPTIONAL { ?s ?p ?o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Optional binding a selected predicate variable with constant object is kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT ?s ?p { ?s a :C .
+  OPTIONAL { ?s ?p :o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Optional reached through a predicate variable is kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT ?s ?label { ?s a :C .
+  OPTIONAL { ?s ?p ?o }
+  OPTIONAL { ?p :label ?label } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Optional with an unused predicate variable is dropped", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT ?s { ?s a :C .
+  OPTIONAL { ?s ?p ?o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(
+      normalizeQuery(`PREFIX : <http://example.org/> SELECT ?s { ?s a :C . }`),
+    );
+  });
+
+  test("Dangling optional binding a selected variable is kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT ?s ?o { ?s a :C .
+  OPTIONAL { :x :p ?o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
 });
 
 describe("flattenUselessSubqueries", () => {

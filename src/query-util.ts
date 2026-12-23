@@ -341,10 +341,18 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     return [];
   });
 
+  // NOTE: Variables of a triple pattern, including the predicate. Paths can't contain variables.
+  function tripleVars(pattern: SimplePattern): string[] {
+    const { subject, predicate, object } = pattern.tripleNesting;
+    const vars = [subject, predicate, object].flatMap((it) =>
+      it.type === "term" && it.subType === "variable" ? [it.value] : [],
+    );
+    return [...new Set(vars)];
+  }
+
   let knownVars = simplePatterns
     .filter((it) => !it.optional)
-    .flatMap((it) => [it.tripleNesting.subject, it.tripleNesting.object])
-    .flatMap((it) => (it.subType === "variable" ? [it.value] : []))
+    .flatMap(tripleVars)
     .concat(extraVars);
 
   function isKnown(val: string) {
@@ -358,7 +366,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
         }
       | {
           type: "addGraph";
-          graphTriple: GraphTriple;
+          graphTriples: GraphTriple[];
         }
       | {
           type: "processAgain";
@@ -366,39 +374,35 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     pattern: SimplePattern;
   }
 
+  /**
+   * Edges of an optional pattern: every variable it introduces points to every other variable of
+   * the pattern. If an introduced variable is needed, the pattern is needed, and so are the rest of
+   * its variables (the known ones anchor it to the rest of the query).
+   */
+  function optionalGraphTriples(pattern: SimplePattern, introduced: string[]): GraphTriple[] {
+    const vars = tripleVars(pattern);
+    return introduced.flatMap((from) => {
+      const others = vars.filter((it) => it !== from);
+      // NOTE: A self-loop keeps the pattern when its only variable is needed
+      return (others.length === 0 ? [from] : others).map((to) => ({ from, to, pattern }));
+    });
+  }
+
   function processPatterns(toProcess: SimplePattern[]): ProcessingAnswer[] {
-    const discard = (pattern: SimplePattern) =>
-      ({
-        decision: { type: "discard" },
-        pattern,
-      }) satisfies ProcessingAnswer;
-
     return toProcess.map((pattern): ProcessingAnswer => {
-      const a = pattern.tripleNesting.subject;
-      const b = pattern.tripleNesting.object;
+      const vars = tripleVars(pattern);
+      const introduced = vars.filter((it) => !isKnown(it));
 
-      // NOTE: if both are not variables, they can be dropped
-      if (a.subType !== "variable" || b.subType !== "variable") {
-        return discard(pattern);
-      } else {
-        const aKnown = isKnown(a.value);
-        const bKnown = isKnown(b.value);
-        // NOTE: if both are known, this does not add additional information
-        if (aKnown && bKnown) return discard(pattern);
-        if (aKnown && !bKnown)
-          return {
-            decision: { type: "addGraph", graphTriple: { from: b.value, to: a.value, pattern } },
-            pattern,
-          };
-        if (!aKnown && bKnown)
-          return {
-            decision: { type: "addGraph", graphTriple: { from: a.value, to: b.value, pattern } },
-            pattern,
-          };
+      // NOTE: If the pattern binds no new variables, it does not add additional information
+      if (introduced.length === 0) return { decision: { type: "discard" }, pattern };
 
-        // NOTE: Both are unknown and further connection might be discovered in the future
-        return { decision: { type: "processAgain" }, pattern };
-      }
+      // NOTE: Nothing known yet, further connection might be discovered in the future
+      if (introduced.length === vars.length) return { decision: { type: "processAgain" }, pattern };
+
+      return {
+        decision: { type: "addGraph", graphTriples: optionalGraphTriples(pattern, introduced) },
+        pattern,
+      };
     });
   }
 
@@ -411,7 +415,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   // vars.
   while (processRes.some((it) => it.decision.type !== "processAgain")) {
     const addGraphItems = processRes.flatMap((it) =>
-      it.decision.type === "addGraph" ? it.decision.graphTriple : [],
+      it.decision.type === "addGraph" ? it.decision.graphTriples : [],
     );
 
     graphTriples = graphTriples.concat(addGraphItems);
@@ -419,6 +423,12 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
 
     toProcess = processRes.flatMap((it) => (it.decision.type === "processAgain" ? it.pattern : []));
     processRes = processPatterns(toProcess);
+  }
+
+  // NOTE: Dangling patterns are not connected to the rest of the query, but they still bind their
+  // variables, so they are kept when any of them is needed.
+  for (const { pattern } of processRes) {
+    graphTriples = graphTriples.concat(optionalGraphTriples(pattern, tripleVars(pattern)));
   }
 
   // NOTE: Multi graph, because the same pair of variables can be connected by several patterns
@@ -430,14 +440,13 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
 
   for (const pattern of simplePatterns) {
     if (pattern.optional) continue;
-    const a = pattern.tripleNesting.subject;
-    const b = pattern.tripleNesting.object;
-    if (a.subType !== "variable" || b.subType !== "variable") continue;
+    const vars = tripleVars(pattern);
 
     // NOTE: Create nodes if they don't exist, so that addEdge doesn't throw
-    graph.updateNode(a.value);
-    graph.updateNode(b.value);
-    graph.addUndirectedEdge(a.value, b.value, { simplePattern: pattern });
+    vars.forEach((it) => graph.updateNode(it));
+    vars.forEach((a, i) =>
+      vars.slice(i + 1).forEach((b) => graph.addUndirectedEdge(a, b, { simplePattern: pattern })),
+    );
   }
 
   for (const { from, to, pattern } of graphTriples) {
@@ -482,14 +491,20 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
     });
   }
 
-  let finalSimplePatterns: SimplePattern[] = simplePatterns.filter((it) => !it.optional);
+  const neededOptionals = new Set<SimplePattern>();
 
   graph.forEachEdge((_, { simplePattern }, source) => {
-    // NOTE: non-optional edges are handled already
+    // NOTE: non-optional edges are always kept
     if (simplePattern?.optional && reachableVars.includes(source)) {
-      finalSimplePatterns.push(simplePattern);
+      neededOptionals.add(simplePattern);
     }
   });
+
+  // NOTE: Keep the original order, since the order of OPTIONALs affects the result
+  const finalSimplePatterns = [
+    ...simplePatterns.filter((it) => !it.optional),
+    ...simplePatterns.filter((it) => neededOptionals.has(it)),
+  ];
 
   const finalPatterns: Pattern[] = [
     ...finalSimplePatterns.map((it) => {
