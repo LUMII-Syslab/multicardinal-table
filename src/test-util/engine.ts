@@ -3,6 +3,7 @@ import { JenaQueryStoreProvider } from "./JenaQueryStore";
 import { OxigraphQueryStoreProvider } from "./OxigraphQueryStore";
 import { QLeverQueryStoreProvider } from "./QLeverQueryStore";
 import type { QueryStoreProvider } from "./QueryStore";
+import { VirtuosoQueryStoreProvider } from "./VirtuosoQueryStore";
 
 /**
  * The engine that integration tests run against. Every engine has its own Vitest project (see
@@ -14,6 +15,7 @@ const providers: Record<typeof engine, QueryStoreProvider> = {
   oxigraph: OxigraphQueryStoreProvider,
   qlever: QLeverQueryStoreProvider,
   jena: JenaQueryStoreProvider,
+  virtuoso: VirtuosoQueryStoreProvider,
 };
 
 export const queryStoreProvider: QueryStoreProvider = {
@@ -26,5 +28,7 @@ export const queryStoreProvider: QueryStoreProvider = {
   },
 };
 
-/** Whether the engine cannot run here. Only Jena needs Docker, see `jena-global-setup.ts`. */
-export const isEngineUnavailable = engine === "jena" && inject("jenaUrl") === null;
+/** Whether the engine cannot run here. Only the engines that run in a container need Docker. */
+export const isEngineUnavailable =
+  (engine === "jena" && inject("jenaUrl") === null) ||
+  (engine === "virtuoso" && inject("virtuosoUrl") === null);

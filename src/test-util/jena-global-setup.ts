@@ -1,5 +1,6 @@
-import { GenericContainer, Wait, getContainerRuntimeClient } from "testcontainers";
+import { GenericContainer, Wait } from "testcontainers";
 import type { TestProject } from "vite-plus/test/node";
+import { shouldSkipContainer } from "./docker";
 
 const imageName = "stain/jena-fuseki:5.1.0";
 const port = 3030;
@@ -9,23 +10,12 @@ const shiroConfig = `[urls]
 /** = anon
 `;
 
-async function isDockerAvailable(): Promise<boolean> {
-  try {
-    await getContainerRuntimeClient();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Start a single Fuseki server for the whole test run. Vitest runs this once per process, so in
  * watch mode the server is also kept between reruns.
  */
 export default async function setup(project: TestProject) {
-  // NOTE: CI must not pass without testing every engine, so there the container start fails instead
-  if (!process.env.CI && !(await isDockerAvailable())) {
-    console.warn("Docker is not available, skipping Jena integration tests");
+  if (await shouldSkipContainer("Jena")) {
     project.provide("jenaUrl", null);
     return;
   }

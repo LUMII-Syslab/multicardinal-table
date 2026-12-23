@@ -13,8 +13,10 @@ declare module "vitest" {
 
   interface ProvidedContext {
     /** Engine that the integration test project runs against. */
-    engine: "oxigraph" | "qlever" | "jena";
+    engine: "oxigraph" | "qlever" | "jena" | "virtuoso";
     /** Base URL of the shared Fuseki server, `null` if it is not available. */
     jenaUrl: string | null;
+    /** Base URL of the shared Virtuoso server, `null` if it is not available. */
+    virtuosoUrl: string | null;
   }
 }

@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      # Jena runs in a docker container that the tests start themselves
+      # Jena and Virtuoso run in docker containers that the tests start themselves
       - run: vp run test:integration:report
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

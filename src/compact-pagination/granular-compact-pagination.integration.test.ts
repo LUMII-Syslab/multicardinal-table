@@ -132,12 +132,17 @@ describe.skipIf(isEngineUnavailable)("fetchKeys", () => {
    */
   async function fetchAllPages(queryToWrap: string, idVars: string[], pageSize: number) {
     const pages: Key[][] = [];
+    const seenKeys = new Set<string>();
     for (;;) {
       const page = await fetchPage(queryToWrap, idVars, pages.flat(), pageSize);
       pages.push(page);
+      // NOTE: A key that is not excluded comes back on every page, so the loop would never end.
+      // Stopping at the first repeated key also avoids ever longer queries, which are slow to fail.
+      for (const key of page.map((it) => JSON.stringify(idVars.map((idVar) => it[idVar])))) {
+        expect(seenKeys, "a key is not excluded").not.toContain(key);
+        seenKeys.add(key);
+      }
       if (page.length < pageSize) break;
-      // NOTE: A key that is not excluded comes back on every page, so the loop would never end
-      expect(pages.length, "too many pages, a key is not excluded").toBeLessThan(100);
     }
     pages.slice(0, -1).forEach((page) => expect(page).toHaveLength(pageSize));
     return pages.flat().map(fmtKey(idVars));
