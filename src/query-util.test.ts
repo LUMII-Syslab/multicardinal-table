@@ -311,7 +311,7 @@ describe("dropUselessOptionals", () => {
  PREFIX : <https://dblp.org/rdf/schema#>
  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
- SELECT ?this ?__propName ?__propVal WHERE {
+ SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
   ?this rdf:type :Publication .
   OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
   OPTIONAL { ?this rdfs:label ?label . }
@@ -330,7 +330,7 @@ describe("dropUselessOptionals", () => {
  PREFIX : <https://dblp.org/rdf/schema#>
  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
- SELECT ?this ?__propName ?__propVal WHERE {
+ SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
   ?this rdf:type :Publication .
   OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
   VALUES ?this {<https://dblp.org/rec/books/acm/0082477>}
@@ -348,7 +348,7 @@ describe("dropUselessOptionals", () => {
  PREFIX : <https://dblp.org/rdf/schema#>
  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
- SELECT ?this ?__propName ?__propVal WHERE {
+ SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
   ?this rdf:type :Publication .
   OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
   OPTIONAL { ?this rdfs:label ?label . }
@@ -364,7 +364,7 @@ describe("dropUselessOptionals", () => {
  PREFIX : <https://dblp.org/rdf/schema#>
  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
- SELECT ?this ?__propName ?__propVal WHERE {
+ SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
   ?this rdf:type :Publication .
   OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
   FILTER(?this = <https://dblp.org/rec/books/acm/0082477>)
@@ -382,7 +382,7 @@ describe("dropUselessOptionals", () => {
  PREFIX : <https://dblp.org/rdf/schema#>
  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
- SELECT ?this ?__propName ?__propVal WHERE {
+ SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
   ?this rdf:type :Publication .
   OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
   OPTIONAL { ?this rdfs:label ?label . }
@@ -396,7 +396,7 @@ describe("dropUselessOptionals", () => {
  PREFIX : <https://dblp.org/rdf/schema#>
  PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
  PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
- SELECT ?this ?__propName ?__propVal WHERE {
+ SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
   ?this rdf:type :Publication .
   OPTIONAL { ?this :numberOfCreators ?numberOfCreators . }
   OPTIONAL { ?this rdfs:label ?label . }
@@ -463,14 +463,74 @@ describe("dropUselessOptionals", () => {
   test("Optional with an unused predicate variable is dropped", () => {
     const queryToOptimize = `
  PREFIX : <http://example.org/>
- SELECT ?s { ?s a :C .
+ SELECT DISTINCT ?s { ?s a :C .
   OPTIONAL { ?s ?p ?o } }`;
 
     const newQuery = dropUselessOptionals(queryToOptimize);
 
     expect(newQuery).toEqual(
-      normalizeQuery(`PREFIX : <http://example.org/> SELECT ?s { ?s a :C . }`),
+      normalizeQuery(`PREFIX : <http://example.org/> SELECT DISTINCT ?s { ?s a :C . }`),
     );
+  });
+
+  // NOTE: An OPTIONAL can match several times per row, so dropping it would remove duplicates.
+  test("Optionals are kept without DISTINCT", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT ?s { ?s a :C .
+  OPTIONAL { ?s :p ?o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Optionals are dropped with REDUCED", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT REDUCED ?s { ?s a :C .
+  OPTIONAL { ?s :p ?o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(
+      normalizeQuery(`PREFIX : <http://example.org/> SELECT REDUCED ?s { ?s a :C . }`),
+    );
+  });
+
+  test("Optionals are kept with DISTINCT and an aggregate", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT (COUNT(?s) AS ?count) { ?s a :C .
+  OPTIONAL { ?s :p ?o } }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Optionals are kept with DISTINCT and GROUP BY ... HAVING", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s { ?s a :C .
+  OPTIONAL { ?s :p ?o } }
+ GROUP BY ?s HAVING (COUNT(?s) > 1)`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Optionals in a subquery without DISTINCT are kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s ?n {
+  { SELECT ?s (COUNT(?s) AS ?n) { ?s a :C . OPTIONAL { ?s :p ?o } } GROUP BY ?s }
+ }`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
   });
 
   test("Dangling optional binding a selected variable is kept", () => {
@@ -817,7 +877,7 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 SELECT ?this ?__propName ?__propVal WHERE {
   {
-    SELECT ?this ?__propName ?__propVal WHERE {
+    SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
         {SELECT * WHERE {
           ?this rdf:type :Publication .
           OPTIONAL {
@@ -854,7 +914,7 @@ SELECT ?this ?__propName ?__propVal WHERE {
     LIMIT 5
   }
   UNION {
-    SELECT ?this ?__propName ?__propVal WHERE {
+    SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
           {SELECT * WHERE {
           ?this rdf:type :Publication .
           OPTIONAL {
@@ -898,7 +958,7 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 SELECT ?this ?__propName ?__propVal WHERE {
     {
-    SELECT ?this ?__propName ?__propVal WHERE {
+    SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
      ?this rdf:type :Publication .
       OPTIONAL {
         ?this :numberOfCreators ?numberOfCreators .
@@ -912,7 +972,7 @@ SELECT ?this ?__propName ?__propVal WHERE {
     LIMIT 5
   }
   UNION {
-    SELECT ?this ?__propName ?__propVal WHERE {
+    SELECT DISTINCT ?this ?__propName ?__propVal WHERE {
       ?this rdf:type :Publication .
       OPTIONAL {
         ?this :numberOfCreators ?numberOfCreators .

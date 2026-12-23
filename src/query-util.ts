@@ -267,6 +267,16 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   // NOTE: Nothing is useless when everything is selected
   if (select.variables.length === 1 && select.variables[0].type === "wildcard") return select;
 
+  // NOTE: An OPTIONAL may match several times per row, so dropping it can remove duplicate rows.
+  // That is only invisible when duplicates are discarded anyway (DISTINCT, or REDUCED which allows
+  // any number of duplicates).
+  if (!select.distinct && !select.reduced) return select;
+
+  // NOTE: Grouping and aggregates (in projected expressions or HAVING) see the rows before
+  // DISTINCT, so duplicates would still change their results.
+  if (select.solutionModifiers.group || select.solutionModifiers.having) return select;
+  if (select.variables.some((it) => it.type !== "term")) return select;
+
   // NOTE: Simplified structure that is used for gathering BGP{...} and OPIONAL{BGP{...}}
   interface SimplePattern {
     tripleNesting: TripleNesting;
