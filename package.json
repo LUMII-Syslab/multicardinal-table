@@ -13,6 +13,7 @@
     "test:coverage": "vp test run --coverage --project=unit --project=storybook",
     "test:ui": "vp test --ui --coverage --project=unit --project=storybook",
     "test:report": "vp test run --coverage --project=unit --project=storybook --reporter=default --reporter=html",
+    "test:integration:report": "vp test run --project=integration:* --no-file-parallelism --reporter=default --reporter=html --reporter=./reporters/engine-table.ts",
     "dev": "vp dev",
     "build": "vp pack",
     "lint": "vp lint .",

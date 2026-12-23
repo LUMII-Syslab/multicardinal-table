@@ -22,5 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "vitest-override.d.ts"]
+  "include": ["vite.config.ts", "reporters", "vitest-override.d.ts"]
 }

@@ -8,7 +8,7 @@ import type { QueryStoreProvider } from "./QueryStore";
  * The engine that integration tests run against. Every engine has its own Vitest project (see
  * `vite.config.ts`), so that engines are tested in parallel and can be selected with `--project`.
  */
-export const engine = inject("engine");
+const engine = inject("engine");
 
 const providers: Record<typeof engine, QueryStoreProvider> = {
   oxigraph: OxigraphQueryStoreProvider,
@@ -16,7 +16,15 @@ const providers: Record<typeof engine, QueryStoreProvider> = {
   jena: JenaQueryStoreProvider,
 };
 
-export const queryStoreProvider = providers[engine];
+export const queryStoreProvider: QueryStoreProvider = {
+  storeFromTtl: async (args) => {
+    const store = await providers[engine].storeFromTtl(args);
+    // NOTE: The first query of a fresh engine is slow (e.g. JVM warm-up), it should not be
+    // attributed to whichever test happens to run first
+    await store.executeQuery({ query: "SELECT * WHERE { ?s ?p ?o } LIMIT 1" });
+    return store;
+  },
+};
 
 /** Whether the engine cannot run here. Only Jena needs Docker, see `jena-global-setup.ts`. */
 export const isEngineUnavailable = engine === "jena" && inject("jenaUrl") === null;

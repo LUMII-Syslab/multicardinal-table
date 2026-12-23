@@ -20,3 +20,4 @@ Multicardinal table has been integrated in [ViziQuer](https://viziquer.lumii.lv/
 - Integration tests (`vp run test:integration`) run against several SPARQL engines, each of which is a separate Vitest project. A single one can be run with e.g. `vp test --project=integration:oxigraph`.
   - _Oxigraph_ and _QLever_ run in-process via WASM. QLever requires Node.js 24 or newer.
   - _Jena_ requires Docker. The container is started once per run and every test dataset is a separate in-memory dataset in it. If Docker is not available, Jena tests are skipped locally and fail in CI.
+  - `vp run test:integration:report` writes a table that compares the engines side by side, every result links to the Vitest HTML report. View it with `vp preview --outDir .vitest` at `/engines/`.

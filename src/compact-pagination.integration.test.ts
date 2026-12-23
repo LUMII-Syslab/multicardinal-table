@@ -1,6 +1,6 @@
 import { beforeAll, expect, test, describe } from "vite-plus/test";
 import type { QueryStore } from "./test-util/QueryStore";
-import { engine, isEngineUnavailable, queryStoreProvider } from "./test-util/engine";
+import { isEngineUnavailable, queryStoreProvider } from "./test-util/engine";
 import {
   formatPaginatedQuery as rawFormatPaginatedQuery,
   tableToMulticardinalTable,
@@ -121,7 +121,7 @@ function testIntegration({
   name: string;
   formatPaginatedQuery: typeof rawFormatPaginatedQuery;
 }) {
-  describe.skipIf(isEngineUnavailable)(`${engine} (${name})`, () => {
+  describe.skipIf(isEngineUnavailable)(name, () => {
     describe("basic test", () => {
       const ttl = `
     @base <https://example.com/resource/>.

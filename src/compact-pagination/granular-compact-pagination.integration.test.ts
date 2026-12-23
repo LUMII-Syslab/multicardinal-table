@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { QueryClient } from "@tanstack/react-query";
 import { fetchedKeys, keyPageQueryOptions } from "@/multicardinal-table/hooks";
 import type { QueryStore } from "@/test-util/QueryStore";
-import { engine, isEngineUnavailable, queryStoreProvider } from "@/test-util/engine";
+import { isEngineUnavailable, queryStoreProvider } from "@/test-util/engine";
 import { createCellBatcher, batchByColumn } from "@/multicardinal-table/cell-batcher";
 import type { KeyValue } from "@/multi-cardinal-table-util";
 import { fetchKeys, type Key } from "./granular-compact-pagination";
@@ -90,7 +90,7 @@ SELECT ?s ?k ?v WHERE {
   OPTIONAL { ?s ex:k ?k . }
 } ${orderBy}`;
 
-describe.skipIf(isEngineUnavailable)(engine, () => {
+describe.skipIf(isEngineUnavailable)("fetchKeys", () => {
   let store: QueryStore;
 
   beforeAll(async () => {

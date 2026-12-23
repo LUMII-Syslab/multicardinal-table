@@ -45,7 +45,15 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      - run: vp run test:integration
+      # Jena runs in a docker container that the tests start themselves
+      - run: vp run test:integration:report
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: integration-report
+          path: .vitest
+          include-hidden-files: true
+          if-no-files-found: error
 
   coverage:
     name: Test coverage and UI report
@@ -93,6 +101,15 @@ jobs:
   deploy:
     name: Publish to GitHub Pages
     needs: [check, build, integration, coverage, storybook]
+    # Failed integration tests do not stop the deploy, so that their report can be looked at
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.check.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.coverage.result == 'success' &&
+        needs.storybook.result == 'success'
+      }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -114,6 +131,10 @@ jobs:
           path: site/test-ui
       - uses: actions/download-artifact@v8
         with:
+          name: integration-report
+          path: site/integration-tests
+      - uses: actions/download-artifact@v8
+        with:
           name: storybook
           path: site/storybook
       - name: Write index page
@@ -131,6 +152,7 @@ jobs:
                 <li><a href="./storybook/">Storybook</a></li>
                 <li><a href="./coverage/">Test coverage</a></li>
                 <li><a href="./test-ui/">Test results (Vitest UI)</a></li>
+                <li><a href="./integration-tests/engines/">Integration test results by query engine</a></li>
               </ul>
             </body>
           </html>

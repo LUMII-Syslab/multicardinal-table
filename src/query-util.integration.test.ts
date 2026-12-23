@@ -1,6 +1,6 @@
 import { beforeAll, expect, test, describe } from "vite-plus/test";
 import type { QueryStore } from "./test-util/QueryStore";
-import { engine, isEngineUnavailable, queryStoreProvider } from "./test-util/engine";
+import { isEngineUnavailable, queryStoreProvider } from "./test-util/engine";
 import { optimize } from "./query-util";
 
 /** Run SELECT query and return its rows in a canonical order. */
@@ -79,7 +79,7 @@ const queries: { name: string; query: string }[] = [
   },
 ];
 
-describe.skipIf(isEngineUnavailable)(engine, () => {
+describe.skipIf(isEngineUnavailable)("optimize", () => {
   let store: QueryStore;
 
   beforeAll(async () => {
