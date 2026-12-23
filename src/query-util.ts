@@ -277,6 +277,14 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   if (select.solutionModifiers.group || select.solutionModifiers.having) return select;
   if (select.variables.some((it) => it.type !== "term")) return select;
 
+  // NOTE: Variables used by ORDER BY are needed, otherwise rows would be sorted (and cut by LIMIT)
+  // differently. Like with FILTER, we don't optimize expressions that are hard to reason about.
+  const orderVarsOrNull = (select.solutionModifiers.order?.orderDefs ?? []).map((it) =>
+    filterExpressionVars(it.expression),
+  );
+  if (orderVarsOrNull.includes(null)) return select;
+  const orderVars = orderVarsOrNull.flatMap((it) => it ?? []);
+
   // NOTE: Simplified structure that is used for gathering BGP{...} and OPIONAL{BGP{...}}
   interface SimplePattern {
     tripleNesting: TripleNesting;
@@ -487,6 +495,7 @@ function dropUselessOptionalsNonRecursive(select: QuerySelect): QuerySelect {
   const keyVars = [
     ...select.variables.flatMap((it) => (it.type === "term" ? it.value : [])),
     ...filterVars,
+    ...orderVars,
   ];
 
   let reachableVars: string[] = [];

@@ -533,6 +533,49 @@ describe("dropUselessOptionals", () => {
     expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
   });
 
+  test("Optional binding an ORDER BY variable is kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s { ?s a :C .
+  OPTIONAL { ?s :label ?label }
+  OPTIONAL { ?s :title ?title } }
+ ORDER BY ?label LIMIT 10`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(
+      normalizeQuery(`
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s { ?s a :C .
+  OPTIONAL { ?s :label ?label } }
+ ORDER BY ?label LIMIT 10`),
+    );
+  });
+
+  test("Optional binding a variable of an ORDER BY expression is kept", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s { ?s a :C .
+  OPTIONAL { ?s :label ?label } }
+ ORDER BY DESC(STRLEN(?label))`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
+  test("Query with EXISTS in ORDER BY is not optimized", () => {
+    const queryToOptimize = `
+ PREFIX : <http://example.org/>
+ SELECT DISTINCT ?s { ?s a :C .
+  OPTIONAL { ?s :label ?label } }
+ ORDER BY (EXISTS { ?s :title ?title })`;
+
+    const newQuery = dropUselessOptionals(queryToOptimize);
+
+    expect(newQuery).toEqual(normalizeQuery(queryToOptimize));
+  });
+
   test("Dangling optional binding a selected variable is kept", () => {
     const queryToOptimize = `
  PREFIX : <http://example.org/>
