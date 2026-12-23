@@ -1,14 +1,12 @@
-import { expect, test, describe } from "vite-plus/test";
-import type { QueryStoreProvider } from "./test-util/QueryStore";
+import { beforeAll, expect, test, describe } from "vite-plus/test";
+import type { QueryStore } from "./test-util/QueryStore";
+import { engine, isEngineUnavailable, queryStoreProvider } from "./test-util/engine";
 import {
   formatPaginatedQuery as rawFormatPaginatedQuery,
   tableToMulticardinalTable,
 } from "./compact-pagination";
 import type { MulticardinalTableData } from "./multi-cardinal-table-util";
 import type { SparqlTableResult, RdfTerm } from "./sparql_queries";
-import { OxigraphQueryStoreProvider } from "./test-util/OxigraphQueryStore";
-import { QLeverQueryStoreProvider } from "./test-util/QLeverQueryStore";
-import { JenaQueryStoreProvider } from "./test-util/JenaQueryStore";
 import { optimize } from "./query-util";
 import { produce } from "immer";
 import { isPseudoKey } from "./compact-pagination/pseudo-key";
@@ -118,15 +116,13 @@ const propValVar = "__propVal";
 
 function testIntegration({
   name,
-  queryStoreProvider,
   formatPaginatedQuery,
 }: {
   name: string;
-  queryStoreProvider: QueryStoreProvider;
   formatPaginatedQuery: typeof rawFormatPaginatedQuery;
 }) {
-  describe(name, async () => {
-    describe("basic test", async () => {
+  describe.skipIf(isEngineUnavailable)(`${engine} (${name})`, () => {
+    describe("basic test", () => {
       const ttl = `
     @base <https://example.com/resource/>.
     @prefix voc: <https://example.com/vocabulary/> .
@@ -165,7 +161,11 @@ function testIntegration({
       voc:price "899";
       voc:buildType "refurbished" .
 `;
-      const store = await queryStoreProvider.storeFromTtl({ ttl });
+      let store: QueryStore;
+
+      beforeAll(async () => {
+        store = await queryStoreProvider.storeFromTtl({ ttl });
+      });
 
       // NOTE: Ordering results so that it's easier to assert the results
       const queryToWrap = `PREFIX voc: <https://example.com/vocabulary/>
@@ -237,7 +237,7 @@ function testIntegration({
     });
 
     // NOTE: Unbound key functionality is temporarily removed
-    describe.todo("keys may be unbound", async () => {
+    describe.todo("keys may be unbound", () => {
       // NOTE: The example showcases a previously-encountered edge case where unbound key values
       // previously caused issues.
       // NOTE: This example is taken from Academy Sampo https://ldf.fi/yoma/sparql using this
@@ -313,7 +313,12 @@ SELECT * WHERE{
   OPTIONAL{?StudentNation skos:prefLabel ?prefLabel .  }
   OPTIONAL{?StudentNation y:comment ?comment .  }
 } ORDER BY ?comment ?StudentNation ?prefLabel`;
-      const store = await queryStoreProvider.storeFromTtl({ ttl });
+      let store: QueryStore;
+
+      beforeAll(async () => {
+        store = await queryStoreProvider.storeFromTtl({ ttl });
+      });
+
       const idCols = ["comment"];
 
       const expectedCountPayload = { groupedCount: 2, globalCount: 62 };
@@ -438,7 +443,7 @@ SELECT * WHERE{
     // - working with calculated values (?TotalAmount)
     // - ensuring that globalLimit is applied to the final result (not the result set that is matched
     //   by `queryToWrap`)
-    describe("Grouping, ordering and pagination", async () => {
+    describe("Grouping, ordering and pagination", () => {
       const ttl = `@base <http://example.com/vocabulary/> .
     @prefix : <http://example.com/vocabulary/> .
 
@@ -480,7 +485,12 @@ SELECT * WHERE{
       ?this :TransactionRegion ?TransactionRegion .
       ?this :Amount ?Amount .
     } GROUP BY ?TransactionRegion ORDER BY DESC(?TotalAmount)`;
-      const store = await queryStoreProvider.storeFromTtl({ ttl });
+      let store: QueryStore;
+
+      beforeAll(async () => {
+        store = await queryStoreProvider.storeFromTtl({ ttl });
+      });
+
       const idCols = ["TransactionRegion"];
 
       test("sanity check", () => {
@@ -528,7 +538,7 @@ SELECT * WHERE{
       });
     });
 
-    describe("order is preserved with several order keys", async () => {
+    describe("order is preserved with several order keys", () => {
       // NOTE: What are we testing
       // - Multiple order keys work
       // - Ordering works in both key and value level
@@ -554,7 +564,11 @@ SELECT * WHERE{
       <bZ> :priorityLevel "B"; :score 1000; :index 100 .
       `;
 
-      const store = await queryStoreProvider.storeFromTtl({ ttl });
+      let store: QueryStore;
+
+      beforeAll(async () => {
+        store = await queryStoreProvider.storeFromTtl({ ttl });
+      });
 
       const prefixed = (it: string) => `http://example.com/vocabulary/${it}`;
 
@@ -638,12 +652,6 @@ const optimizedQuery: typeof rawFormatPaginatedQuery = (args) => {
   return optimizer(unoptimizedQuery);
 };
 
-const providers: { name: string; queryStoreProvider: QueryStoreProvider }[] = [
-  { name: "Oxigraph", queryStoreProvider: OxigraphQueryStoreProvider },
-  { name: "QLever", queryStoreProvider: QLeverQueryStoreProvider },
-  { name: "Jena", queryStoreProvider: JenaQueryStoreProvider },
-];
-
 const queryFormatters: {
   name: string;
   formatPaginatedQuery: typeof rawFormatPaginatedQuery;
@@ -658,17 +666,4 @@ const queryFormatters: {
   },
 ];
 
-type TestItem = Parameters<typeof testIntegration>[0];
-
-// NOTE: Cartesian product of all providers and query formatters
-const tests: TestItem[] = providers.flatMap((provider) => {
-  return queryFormatters.map((formatter): TestItem => ({
-    name: `${provider.name} (${formatter.name})`,
-    queryStoreProvider: provider.queryStoreProvider,
-    formatPaginatedQuery: formatter.formatPaginatedQuery,
-  }));
-});
-
-for (const test of tests) {
-  testIntegration(test);
-}
+queryFormatters.forEach(testIntegration);

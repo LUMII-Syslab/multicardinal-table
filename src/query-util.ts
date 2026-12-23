@@ -1,4 +1,3 @@
-import { Parser } from "@traqula/parser-sparql-1-1";
 import {
   AstTransformer,
   AstFactory,
@@ -13,8 +12,9 @@ import Graph from "graphology";
 import { dfsFromNode } from "graphology-traversal";
 import { produce } from "immer";
 import { valueEqual } from "./func-util";
+import { parseSparql, parseSparqlWithLocations, type SparqlAst } from "./sparql-parser";
 
-type Ast = ReturnType<InstanceType<typeof Parser>["parse"]>;
+type Ast = SparqlAst;
 // NOTE: Defining values that are encountered but not added in type definitions
 type FixedAst = Ast & {
   context: ContextDefinition[];
@@ -27,12 +27,11 @@ export function rewriteQueryWithPrefixes({
   query: string;
   prefixInfo: { prefix: string; uri: string }[];
 }): string {
-  const parser = new Parser();
   const transformer = new AstTransformer();
   const F = new AstFactory();
   const generator = new Generator();
 
-  const ast = parser.parse(query);
+  const ast = parseSparql(query);
 
   const usedPrefixes = new Set<string>();
 
@@ -95,10 +94,9 @@ export function rewriteQueryWithPrefixes({
 }
 
 export function findVars({ query }: { query: string }): string[] {
-  const parser = new Parser();
   const transformer = new AstTransformer();
 
-  const ast = parser.parse(query);
+  const ast = parseSparql(query);
 
   const vars = new Set<string>();
 
@@ -120,12 +118,7 @@ export function findVars({ query }: { query: string }): string[] {
  * @return Two parts -- preamble that can't be nested and main that can be
  */
 export function splitQueryPreamble(query: string): { preamble: string; main: string } {
-  const parser = new Parser({
-    defaultContext: { astFactory: new AstFactory() },
-    lexerConfig: { positionTracking: "full" },
-  });
-
-  const ast = parser.parse(query);
+  const ast = parseSparqlWithLocations(query);
 
   if (ast.type !== "query") throw "Unexpected ast type!";
 
@@ -149,9 +142,8 @@ export function splitQueryPreamble(query: string): { preamble: string; main: str
 }
 
 export function isQueryValid(query: string) {
-  const parser = new Parser();
   try {
-    parser.parse(query);
+    parseSparql(query);
     return true;
   } catch {
     return false;
@@ -177,11 +169,10 @@ export function flattenOptionalPatterns(query: string): string {
  * appear above basic graph patterns, even if that's valid syntax.
  **/
 export function reorderOptional(query: string): string {
-  const parser = new Parser();
   const transformer = new AstTransformer();
   const generator = new Generator();
 
-  const ast = parser.parse(query);
+  const ast = parseSparql(query);
 
   const newAst = transformer.transformNodeSpecific<"unsafe", typeof ast>(
     ast,
@@ -233,11 +224,10 @@ export function reorderOptional(query: string): string {
 }
 
 export function dropUselessOptionals(query: string): string {
-  const parser = new Parser();
   const transformer = new AstTransformer();
   const generator = new Generator();
 
-  const ast = parser.parse(query);
+  const ast = parseSparql(query);
 
   if (ast.type !== "query") return query;
   if (ast.subType !== "select") return query;
@@ -597,11 +587,10 @@ function isPlainFullProjection(fragment: QuerySelect): boolean {
  * Especially useful in QLever-based endpoints where subqueries are expensive.
  */
 export function flattenUselessSubqueries(query: string): string {
-  const parser = new Parser();
   const generator = new Generator();
   const F = new AstFactory();
 
-  const ast = parser.parse(query);
+  const ast = parseSparql(query);
 
   if (ast.type !== "query") return query;
   if (ast.subType !== "select") return query;

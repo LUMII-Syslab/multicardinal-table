@@ -10,4 +10,11 @@ interface CustomMatchers<R> {
 declare module "vitest" {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown>
     extends CustomMatchers<R>, jest.Matchers<R> {}
+
+  interface ProvidedContext {
+    /** Engine that the integration test project runs against. */
+    engine: "oxigraph" | "qlever" | "jena";
+    /** Base URL of the shared Fuseki server, `null` if it is not available. */
+    jenaUrl: string | null;
+  }
 }

@@ -1391,15 +1391,23 @@ export default defineConfig({
           setupFiles: ["./testSetup.js"],
         },
       },
-      {
-        extends: true,
+      // Every engine has its own project, so that they run in parallel and can be selected with
+      // e.g. `--project=integration:oxigraph`
+      ...(["oxigraph", "qlever", "jena"] as const).map((engine) => ({
+        extends: true as const,
         test: {
-          name: "integration",
-          environment: "node",
+          name: `integration:${engine}`,
+          environment: "node" as const,
           include: ["src/**/*.integration.test.{ts,tsx}"],
           setupFiles: ["./testSetup.js"],
+          // Engines are slow for their first queries, more so on a busy CI machine
+          hookTimeout: 60_000,
+          testTimeout: 60_000,
+          // Starts the container that all Jena tests share
+          globalSetup: engine === "jena" ? ["./src/test-util/jena-global-setup.ts"] : [],
+          provide: { engine },
         },
-      },
+      })),
       {
         extends: true,
         plugins: [

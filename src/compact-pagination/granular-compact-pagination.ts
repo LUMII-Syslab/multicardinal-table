@@ -1,4 +1,3 @@
-import { Parser } from "@traqula/parser-sparql-1-1";
 import { Generator } from "@traqula/generator-sparql-1-1";
 import { AstFactory, type Ordering } from "@traqula/rules-sparql-1-1";
 import {
@@ -9,6 +8,7 @@ import {
 } from "@/compact-pagination/util";
 import type { MulticardinalTableData } from "@/multi-cardinal-table-util";
 import { splitQueryPreamble } from "@/query-util";
+import { parseSparql } from "@/sparql-parser";
 import type { RdfTerm, SparqlTableResult } from "@/sparql_queries";
 import { formatCellQuery, type CellRequest } from "./cell";
 import {
@@ -165,7 +165,7 @@ LIMIT ${groupLimit}`;
   const orderDefs = keyOrderDefs(queryToWrap, idVars);
   if (orderDefs.length === 0) return query;
 
-  const ast = new Parser().parse(query);
+  const ast = parseSparql(query);
   if (!(ast.type === "query" && ast.subType === "select")) {
     throw new Error("Expected SELECT query, got something else!");
   }

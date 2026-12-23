@@ -1,8 +1,6 @@
-import { expect, test, describe } from "vite-plus/test";
-import type { QueryStore, QueryStoreProvider } from "./test-util/QueryStore";
-import { OxigraphQueryStoreProvider } from "./test-util/OxigraphQueryStore";
-import { QLeverQueryStoreProvider } from "./test-util/QLeverQueryStore";
-import { JenaQueryStoreProvider } from "./test-util/JenaQueryStore";
+import { beforeAll, expect, test, describe } from "vite-plus/test";
+import type { QueryStore } from "./test-util/QueryStore";
+import { engine, isEngineUnavailable, queryStoreProvider } from "./test-util/engine";
 import { optimize } from "./query-util";
 
 /** Run SELECT query and return its rows in a canonical order. */
@@ -81,32 +79,18 @@ const queries: { name: string; query: string }[] = [
   },
 ];
 
-function testOptimizerEquivalence({
-  name,
-  queryStoreProvider,
-}: {
-  name: string;
-  queryStoreProvider: QueryStoreProvider;
-}) {
-  describe(name, async () => {
-    const store = await queryStoreProvider.storeFromTtl({ ttl });
+describe.skipIf(isEngineUnavailable)(engine, () => {
+  let store: QueryStore;
 
-    for (const { name, query } of queries) {
-      test(`${name} gives the same rows when optimized`, async () => {
-        const expected = await selectRows(store, query);
-        const actual = await selectRows(store, optimize(query));
-        expect(actual).toEqual(expected);
-      });
-    }
+  beforeAll(async () => {
+    store = await queryStoreProvider.storeFromTtl({ ttl });
   });
-}
 
-const providers: { name: string; queryStoreProvider: QueryStoreProvider }[] = [
-  { name: "Oxigraph", queryStoreProvider: OxigraphQueryStoreProvider },
-  { name: "QLever", queryStoreProvider: QLeverQueryStoreProvider },
-  { name: "Jena", queryStoreProvider: JenaQueryStoreProvider },
-];
-
-for (const provider of providers) {
-  testOptimizerEquivalence(provider);
-}
+  for (const { name, query } of queries) {
+    test(`${name} gives the same rows when optimized`, async () => {
+      const expected = await selectRows(store, query);
+      const actual = await selectRows(store, optimize(query));
+      expect(actual).toEqual(expected);
+    });
+  }
+});

@@ -1,41 +1,40 @@
-import { GenericContainer } from "testcontainers";
+import { randomUUID } from "node:crypto";
+import { inject } from "vite-plus/test";
 import type { QueryStoreProvider } from "./QueryStore";
 
-const containerName = "stain/jena-fuseki:5.1.0";
-const port = 3030;
-
-async function containerWithTtl(ttl: string) {
-  const ttlPath = "/jena-fuseki/store.ttl";
-  const cmd = `./fuseki-server --file=${ttlPath} /store`;
-
-  return await new GenericContainer(containerName)
-    .withExposedPorts(port)
-    .withEntrypoint(["bash"])
-    .withCommand(["-c", cmd])
-    .withCopyContentToContainer([{ content: ttl, target: ttlPath }])
-    .start();
+async function checkedFetch(url: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`Jena responded with ${res.status}: ${await res.text()}`);
+  return res;
 }
 
+/**
+ * Every store is a separate in-memory dataset of the server started in `jena-global-setup.ts`.
+ */
 export const JenaQueryStoreProvider: QueryStoreProvider = {
   storeFromTtl: async ({ ttl }) => {
-    const container = await containerWithTtl(ttl);
-    const url = `http://${container.getHost()}:${container.getMappedPort(port)}/store/sparql`;
+    const serverUrl = inject("jenaUrl");
+    if (serverUrl === null) throw new Error("Jena server is not available");
+
+    const name = randomUUID();
+    await checkedFetch(`${serverUrl}/$/datasets`, {
+      method: "POST",
+      body: new URLSearchParams({ dbName: name, dbType: "mem" }),
+    });
+    await checkedFetch(`${serverUrl}/${name}/data?default`, {
+      method: "PUT",
+      headers: { "Content-Type": "text/turtle" },
+      body: ttl,
+    });
 
     return {
       executeQuery: async ({ query }) => {
-        const req = new Request(url, {
+        const res = await checkedFetch(`${serverUrl}/${name}/sparql`, {
           method: "POST",
-          headers: {
-            Accept: "application/sparql-results+json",
-          },
-          body: new URLSearchParams({
-            query,
-          }),
+          headers: { Accept: "application/sparql-results+json" },
+          body: new URLSearchParams({ query }),
         });
-
-        const rawRes = await fetch(req);
-
-        return await rawRes.json();
+        return await res.json();
       },
     };
   },
